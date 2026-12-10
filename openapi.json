@@ -4798,7 +4798,8 @@
                 "memory_mb",
                 "pids",
                 "output_mb",
-                "gpus"
+                "gpus",
+                "gpu_memory_mb"
               ]
             },
             "title": "Limits",
@@ -4817,7 +4818,8 @@
                 "memory_mb",
                 "pids",
                 "output_mb",
-                "gpus"
+                "gpus",
+                "gpu_memory_mb"
               ]
             },
             "title": "Limits From",
