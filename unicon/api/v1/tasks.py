@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, status
 from forge.api import contests, publications, release, results, submissions, tasks
 from forge.api.access import Organiser
 from forge.api.publications import Draft, Preparing, Published
-from forge.api.types import ConflictToken, Edit, Role, ScopeKind
+from forge.api.types import ConflictToken, Edit, Role, ScopeKind, VersionId
 from forge.api.types import Named as NamedRecord
 
 from unicon.api.deps import CurrentSession
@@ -43,6 +43,7 @@ from unicon.schemas.files import token_of
 from unicon.schemas.publications import (
     Preparation,
     Publication,
+    RestoreRequest,
     SaveRequest,
     SaveResult,
     TaskRequest,
@@ -307,6 +308,30 @@ async def save_task(organiser: TaskManager, body: SaveRequest) -> Published | Dr
         asked=body.asked,
         keep_as_draft=body.keep_as_draft,
         message=body.message,
+    )
+
+
+@router.post(
+    f"{TASK}/restore",
+    operation_id="restoreTask",
+    summary="Save the task as it was at an older version",
+    response_model=SaveResult,
+)
+async def restore_task(
+    organiser: TaskManager, body: RestoreRequest
+) -> Published | Draft | Preparing:
+    """The task's request and files as they were at `version`, saved again
+    as a new save with a save's checks and answers: an uploaded file points
+    at its old upload, and a file added since is removed. A version the
+    task never had is `not_found`.
+    """
+    return await publications.restore(
+        organiser,
+        tasks.task_id_of(organiser.scope),
+        VersionId(body.version),
+        confirm=body.confirm,
+        asked=body.asked,
+        keep_as_draft=body.keep_as_draft,
     )
 
 

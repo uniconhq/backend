@@ -5791,6 +5791,41 @@
         "title": "RequestChange",
         "type": "object"
       },
+      "RestoreRequest": {
+        "description": "Save the task as it was at `version`, a version a publication or a\ndraft was saved at, with `confirm`, `asked` and `keep_as_draft` doing\nwhat they do for a save.",
+        "properties": {
+          "asked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked"
+          },
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "keep_as_draft": {
+            "default": false,
+            "title": "Keep As Draft",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RestoreRequest",
+        "type": "object"
+      },
       "Result": {
         "description": "The attempt of a submission's grading that counts, as its contestant\nsees it: the latest that finished with a result, as the leaderboards\ncount it, so a regrade under way, a failure or a cancel leaves the\nresult as it was, and while none has, the latest. Its id, attempt and\nstatus, in the contestant's words: `queued` until its run is started,\n`grading` while it is graded, `graded` once it has a result, `delayed`\nwhile it has none and its grading failed on the platform's side,\n`over_limit` once it was to be graded again with no room left under the\ntask's most submissions, and `cancelled` once staff end it; organisers\nread the grading's own status in the gradings routes. A `delayed` one\ncarries nothing else: it is tried again once by itself, and then waits\nfor staff, who grade it again or end it: then it is `cancelled`, with\n`reason`, the sentence they gave, which is null on every other status. A\ndelayed one is graded again only while its\nentrant's submissions with a result, those waiting that are not\ndelayed, and the delayed ones made before it are fewer than the task's\nmost, so the first ones to get a result count, and otherwise it is\n`over_limit`, with `limit`,\nthe most it reached (\"Not graded: you had reached the limit of 10\nsubmissions for this task.\"), and nothing else; `limit` is null on every\nother status.\n\n`run_values` holds each value of its scoring its entrant is shown,\nworked out on every read, and `runs` the runs its run entries show,\neach with the fields it names: those listed under `always` from the\nstart, those under `after_deadline` once the task reveals, and those\nunder `after_release` while staff have released the task's results,\nhidden again when they take the release back. The moments are\nseparate, so a release before the deadline shows `after_release`'s\nand not `after_deadline`'s. `once` holds what its steps done once\nreported, and what a step done per run gives once for all its runs, that\n`outputs` lists, the compile log among them when listed; `compiled`\n1, or 0 when the entrant's code did not compile, while `outputs` lists\nit, null while its compile is still to run; and `inputs` the task's\nsettings `inputs` lists, a number or text as it is and a file or\nfolder as `{\"file\": <path>}` or `{\"folder\": <path>}`, fetched by its\nown route. A task with nothing shown during the contest is `submitted`\nuntil the reveal, which a page words \"Submitted, results after the\ncontest\". A grading whose runs failed for the platform is `delayed`\nwith the runs it gave, a value reading one of them `waiting`; before\nthe reveal, one that failed only on runs its entrant is not shown is\n`graded`. `reveal_at` is when the task\nreveals, until then, as what its entrant reads changes then with no\ngrading's change to say so, so a page open on it reads it again then;\nnull once it has revealed.",
         "properties": {
@@ -16687,6 +16722,88 @@
           }
         },
         "summary": "The task request at the head",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/restore": {
+      "post": {
+        "description": "The task's request and files as they were at `version`, saved again\nas a new save with a save's checks and answers: an uploaded file points\nat its old upload, and a file added since is removed. A version the\ntask never had is `not_found`.",
+        "operationId": "restoreTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "title": "Task",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Published"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Draft"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Preparing"
+                    }
+                  ],
+                  "title": "Response Restoretask"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Save the task as it was at an older version",
         "tags": [
           "tasks"
         ]

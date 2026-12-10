@@ -135,6 +135,7 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("POST", f"{TASK}/show-preview", PREVIEW, Role.OBSERVER, SUM),
     ("POST", f"{TASK}/show-hidden", {"show": {}}, Role.OBSERVER, SUM),
     ("POST", f"{TASK}/save", {"changes": []}, Role.MANAGER, SUM),
+    ("POST", f"{TASK}/restore", {"version": "0" * 40}, Role.MANAGER, SUM),
     ("POST", f"{TASK}/take-out", {"confirmed": "withdraw"}, Role.MANAGER, SPRING),
     ("POST", f"{TASK}/put-back", None, Role.MANAGER, SPRING),
     ("GET", f"{TASK}/roles", None, Role.OBSERVER, SUM),
