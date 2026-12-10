@@ -630,7 +630,7 @@
           },
           "languages": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Language"
             },
             "title": "Languages",
             "type": "array"
@@ -1391,7 +1391,7 @@
         "type": "object"
       },
       "DeclaredInput": {
-        "description": "One input a workflow declares, as the task form shows it: its id, its\ntype, its options on an enum, whether a task may leave it out, and the\ntitle, line of help and unit the workflow gives the organiser for it,\neach none when it gives none. Who gives it, and whether it repeats, are\nthe task's (SIMPLER-CORE.md 8), so the form reads each as given once by\nthe task until it says. A workflow gives no defaults: an entrant input's\n`default` is the task's, in `task.yaml`.",
+        "description": "One input a workflow declares, as the task form shows it: its id, its\ntype, its options on an enum, whether a task may leave it out, and the\ntitle, line of help and unit the workflow gives the organiser for it,\neach none when it gives none. Who gives it, and whether it repeats, are\nthe task's (SIMPLER-CORE.md 8), so the form reads each as given once by\nthe task until it says. A workflow gives no defaults: an entrant input's\n`default` is the task's, in `task.yaml`. An option of an input that gives\na program's language is named as a language.",
         "properties": {
           "help": {
             "anyOf": [
@@ -1416,7 +1416,7 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/Option"
                 },
                 "type": "array"
               },
@@ -2679,7 +2679,7 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/Option"
                 },
                 "type": "array"
               },
@@ -3053,6 +3053,25 @@
           "expires_at"
         ],
         "title": "InvitedIn",
+        "type": "object"
+      },
+      "Language": {
+        "description": "A language a program may be written in: its `id` and the `name` shown.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Language",
         "type": "object"
       },
       "Leaderboard": {
@@ -3912,6 +3931,25 @@
           "token"
         ],
         "title": "OpenInviteRequest",
+        "type": "object"
+      },
+      "Option": {
+        "description": "One option of an enum input: its `id`, what a submission gives, and\nits `name`, what the form shows, a language by its name.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Option",
         "type": "object"
       },
       "Org": {
@@ -6647,6 +6685,62 @@
         "title": "Settings",
         "type": "object"
       },
+      "ShowHidden": {
+        "description": "What a draft `show` hides of what entrants are shown now, or shows\nlater: values, settings and outputs by name, and each field of a run\nhidden of at least one run. Empty while nothing has been shown.",
+        "properties": {
+          "inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "outputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "values",
+          "inputs",
+          "outputs",
+          "runs"
+        ],
+        "title": "ShowHidden",
+        "type": "object"
+      },
+      "ShowHiddenRequest": {
+        "description": "A draft `show`, as `scoring.show` in `task.yaml` holds it.",
+        "properties": {
+          "show": {
+            "additionalProperties": true,
+            "title": "Show",
+            "type": "object"
+          }
+        },
+        "required": [
+          "show"
+        ],
+        "title": "ShowHiddenRequest",
+        "type": "object"
+      },
       "ShowPreview": {
         "description": "What an entrant would be shown at `moment` of a made-up graded\nsubmission under the draft (`result`). `hidden` counts the runs staff\nread that the entrant would not be shown, which no entrant is told.\n`sample` is each run's made-up result in the task's order, by output\nname, a number exactly, an outcome with its colour, or \"text\".",
         "properties": {
@@ -7811,9 +7905,14 @@
         "type": "object"
       },
       "Toolchain": {
+        "description": "A language's toolchain as people say it: the language's `name`,\nthe `tool` picked with its version, and the `version` the task named,\nnone for the newest.",
         "properties": {
-          "picked": {
-            "title": "Picked",
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
             "type": "string"
           },
           "version": {
@@ -7829,7 +7928,8 @@
           }
         },
         "required": [
-          "picked",
+          "name",
+          "tool",
           "version"
         ],
         "title": "Toolchain",
@@ -8271,8 +8371,15 @@
         "type": "object"
       },
       "VersionContent": {
-        "description": "A workflow's request at one version, read back from its `main.yml`\nand `values.yaml`.",
+        "description": "A workflow's request at one version, read back from its `main.yml`\nand `values.yaml`, and the inputs it declares as a task's form shows\nthem, none when the request no longer reads as a workflow.",
         "properties": {
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
           "request": {
             "additionalProperties": true,
             "title": "Request",
@@ -8280,7 +8387,8 @@
           }
         },
         "required": [
-          "request"
+          "request",
+          "inputs"
         ],
         "title": "VersionContent",
         "type": "object"
@@ -8408,13 +8516,8 @@
         "type": "object"
       },
       "WorkflowForm": {
-        "description": "What the task form is built from: the workflow the task's `task.yaml`\nnames, as written, and the inputs it declares, in the order the\nworkflow gives them, or `problem`, the reason there are none: no\nworkflow named, or one that cannot be read or is in an old form;\n`graded`, whether the task has\na graded submission; and `newer`, the workflow's latest version when it\ncomes after the one the task names, which the task keeps until someone\nsaves it naming another (Task 10.6.5). `text_values` names the values\nthat give text, in the file's order, and `value_words` the words of each\nthat gives an outcome as it is, which a check may expect. `limits` are\nwhat a task allows when its `task.yaml` sets none, for the form to show.",
+        "description": "What the task form is built from: the workflow the task's `task.yaml`\nnames, as written, and the inputs it declares, in the order the\nworkflow gives them, or `problem`, the reason there are none: no\nworkflow named, or one that cannot be read or is in an old form; and\n`newer`, the workflow's latest version when it\ncomes after the one the task names, which the task keeps until someone\nsaves it naming another (Task 10.6.5). `text_values` names the values\nthat give text, in the file's order, and `value_words` the words of each\nthat gives an outcome as it is, which a check may expect. `limits` are\nwhat a task allows when its `task.yaml` sets none, for the form to show.",
         "properties": {
-          "graded": {
-            "default": false,
-            "title": "Graded",
-            "type": "boolean"
-          },
           "inputs": {
             "default": [],
             "items": {
@@ -8497,7 +8600,6 @@
           "workflow",
           "inputs",
           "problem",
-          "graded",
           "newer",
           "text_values",
           "value_words",
@@ -17026,6 +17128,77 @@
         ]
       }
     },
+    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/show-hidden": {
+      "post": {
+        "description": "What the draft `show` hides, or shows later, of what entrants are\nshown now under the publication they are on, the question the save asks\nbefore it hides anything. A draft that does not read is\n`invalid_definition`, as the preview's. Nothing is saved.",
+        "operationId": "readTaskShowHidden",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "title": "Task",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowHiddenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowHidden"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "What a draft show would hide of what entrants are shown now",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/show-preview": {
       "post": {
         "description": "A made-up graded submission of the task as saved, with the draft's\n`show` in its place, read at the moment picked as its entrant would read\nit then, with `hidden` the runs staff read that the entrant would not be\nshown, and each run's made-up result. Nothing needs publishing: the saved\ntask is checked as its save checks it, and the draft `show` alone, and a\nproblem is `invalid_definition` at its path, as the save words it.\nNothing is saved.",
@@ -17905,7 +18078,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/workflow-form": {
       "get": {
-        "description": "The workflow the task request names as it is saved now, a draft\nincluded, with each input it declares, in the workflow's order. A\nworkflow declares no defaults; an entrant input's `default` is the\ntask's own. A request that names no workflow or one that cannot be\nread answers with `problem`, the reason, and no inputs,\nso the form can mend it. Either way `graded` says whether the task has a\ngraded submission, and `newer` names the workflow's latest version when\nit comes after the one the task names, which the task keeps until it is\nsaved naming another. `text_values` names the values that give text, in\nthe file's order, and `value_words` the words of each value that gives\nan outcome as it is, which a check may expect.",
+        "description": "The workflow the task request names as it is saved now, a draft\nincluded, with each input it declares, in the workflow's order. A\nworkflow declares no defaults; an entrant input's `default` is the\ntask's own. A request that names no workflow or one that cannot be\nread answers with `problem`, the reason, and no inputs,\nso the form can mend it. `newer` names the workflow's latest version when\nit comes after the one the task names, which the task keeps until it is\nsaved naming another. `text_values` names the values that give text, in\nthe file's order, and `value_words` the words of each value that gives\nan outcome as it is, which a check may expect.",
         "operationId": "getTaskWorkflowForm",
         "parameters": [
           {

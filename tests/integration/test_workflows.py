@@ -204,7 +204,9 @@ async def test_the_owner_reads_saves_and_versions_a_workflow(
     assert made.status_code == 201, made.text
     assert made.json() == {"version": "v1"}
     read = await client.get("/api/v1/workflows/bob/tuned/versions/v1")
-    assert read.json() == {"request": request}
+    assert read.json()["request"] == request
+    language = next(each for each in read.json()["inputs"] if each["id"] == "language")
+    assert language["options"][:2] == [{"id": "c", "name": "C"}, {"id": "cpp", "name": "C++"}]
 
 
 async def test_a_check_takes_the_request_and_answers_each_problem_at_its_path(
