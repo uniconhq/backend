@@ -944,8 +944,15 @@
         "type": "object"
       },
       "Checked": {
-        "description": "Every problem a version would be refused for; none means it would be\nmade.",
+        "description": "Every problem a version would be refused for, none when it would be\nmade, and the pipes the request's links make.",
         "properties": {
+          "pipes": {
+            "items": {
+              "$ref": "#/components/schemas/Pipe"
+            },
+            "title": "Pipes",
+            "type": "array"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/DefinitionProblem"
@@ -955,7 +962,8 @@
           }
         },
         "required": [
-          "problems"
+          "problems",
+          "pipes"
         ],
         "title": "Checked",
         "type": "object"
@@ -4466,6 +4474,40 @@
           "endings"
         ],
         "title": "Pictures",
+        "type": "object"
+      },
+      "Pipe": {
+        "description": "One way of the link at `link` in `links:`: `writer` writes to\n`written`, which `reader` reads from `read`.",
+        "properties": {
+          "link": {
+            "title": "Link",
+            "type": "integer"
+          },
+          "read": {
+            "title": "Read",
+            "type": "string"
+          },
+          "reader": {
+            "title": "Reader",
+            "type": "string"
+          },
+          "writer": {
+            "title": "Writer",
+            "type": "string"
+          },
+          "written": {
+            "title": "Written",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "writer",
+          "reader",
+          "written",
+          "read"
+        ],
+        "title": "Pipe",
         "type": "object"
       },
       "PlaceMay": {
@@ -19281,7 +19323,7 @@
     },
     "/api/v1/workflows/check": {
       "post": {
-        "description": "Every problem a version of the request would be refused for, each\nat its place in the request, against the primitives its steps use as\nthe caller reads them. Nothing is written. Given `owner` and `name`, a\ndraft that would hold that workflow is refused, and the problem carries\n`step`.",
+        "description": "Every problem a version of the request would be refused for, each\nat its place in the request, against the primitives its steps use as\nthe caller reads them, and the pipes its links make. Nothing is\nwritten. Given `owner` and `name`, a draft that would hold that\nworkflow is refused, and the problem carries `step`.",
         "operationId": "checkWorkflow",
         "requestBody": {
           "content": {

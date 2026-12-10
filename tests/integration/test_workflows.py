@@ -223,6 +223,36 @@ async def test_a_check_takes_the_request_and_answers_each_problem_at_its_path(
     assert neither.status_code == 422
 
 
+async def test_a_check_answers_with_the_pipes_the_links_make(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    await sign_in_as(client, acme, 8)
+    exec_ = {"use": "unicon/exec", "with": {}}
+    linked = {
+        "steps": [{"id": "entrant", **exec_}, {"id": "judge", **exec_}],
+        "links": ["entrant <-> judge", "not a link"],
+    }
+
+    checked = await client.post("/api/v1/workflows/check", json={"request": linked}, headers=ORIGIN)
+
+    assert checked.json()["pipes"] == [
+        {
+            "link": 0,
+            "writer": "entrant",
+            "reader": "judge",
+            "written": "/pipes/to_judge",
+            "read": "/pipes/from_entrant",
+        },
+        {
+            "link": 0,
+            "writer": "judge",
+            "reader": "entrant",
+            "written": "/pipes/to_entrant",
+            "read": "/pipes/from_judge",
+        },
+    ]
+
+
 async def test_a_version_named_other_than_v_and_a_whole_number_is_refused_at_its_name(
     client: httpx.AsyncClient, acme: FakeForge
 ) -> None:
@@ -321,7 +351,7 @@ async def test_check_answers_every_problem_at_its_path_and_writes_nothing(
     )
     bad = await client.post("/api/v1/workflows/check", json={"request": unknown}, headers=ORIGIN)
 
-    assert good.json() == {"problems": []}
+    assert good.json() == {"problems": [], "pipes": []}
     assert bad.status_code == 200, bad.text
     assert [problem["path"] for problem in bad.json()["problems"]] == [
         ["steps", 0, "use"],
@@ -821,7 +851,7 @@ async def test_check_uses_the_saved_and_staged_path_list(
     )
     assert missing.status_code == 200, missing.text
     assert any("diff/" in problem["message"] for problem in missing.json()["problems"])
-    assert staged.json() == {"problems": []}
+    assert staged.json() == {"problems": [], "pipes": []}
 
 
 @pytest.mark.parametrize("paths", [["x" * 1025], ["x"] * 10_001])

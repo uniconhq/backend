@@ -196,12 +196,24 @@ class DefinitionProblem(BaseModel):
     step: str | None = None
 
 
+class Pipe(BaseModel):
+    """One way of the link at `link` in `links:`: `writer` writes to
+    `written`, which `reader` reads from `read`."""
+
+    link: int
+    writer: str
+    reader: str
+    written: str
+    read: str
+
+
 class Checked(BaseModel):
-    """Every problem a version would be refused for; none means it would be
-    made.
+    """Every problem a version would be refused for, none when it would be
+    made, and the pipes the request's links make.
     """
 
     problems: list[DefinitionProblem]
+    pipes: list[Pipe]
 
 
 class BoxInput(BaseModel):
