@@ -2166,7 +2166,7 @@
         "type": "object"
       },
       "Grading": {
-        "description": "One grading as an organiser managing its task reads it: the submission\nby its number, the publication it grades against, its attempt and\nwhether that is the submission's `latest`, the one staff cancel or\nretry, the member who submitted it, `submitted_by`, null when a\nreconcile found it at the forge, where it stands, the reason it failed,\nthe sentence staff cancelled it with, its times, and whether\nthe platform made it by itself, `automatic`, retrying the attempt before\nit once that failed.\n\nOn a latest attempt that has not finished with a result, still being\ngraded, a system error or staff cancelled, `last_good` is the latest\nearlier attempt that did, the one its submission counts meanwhile on\nthe leaderboards and to its contestant; null on any other, and when no\nattempt has a result.\n\nAn attempt that is `over_limit` was made to grade a delayed submission\nagain and ended at once, run by nothing, since its entrant had no room\nleft under the task's most submissions: `limit` is that most, null on\nevery other status. On a latest attempt of a submission with no result\nthat reads as `system_error` or `over_limit`, `retry_limit` is the\ntask's most when a retry now would end over the limit, so the retry's\nconfirmation says so before it runs (\"Not graded: the entrant has\nreached the limit of 10 submissions for this task.\"); null otherwise,\nwhen a retry would grade it. `regrade` is the regrade of many the\nattempt belongs to, null for none; `change`, given only on the feed read\nby `regrade`, what that regrade did to the submission.",
+        "description": "One grading as an organiser managing its task reads it: the submission\nby its number, the publication it grades against, its attempt and\nwhether that is the submission's `latest`, the one staff cancel or\nretry, the member who submitted it, `submitted_by`, null when a\nreconcile found it at the forge, where it stands, the reason it failed,\nthe sentence staff cancelled it with, its times, and whether\nthe platform made it by itself, `automatic`, retrying the attempt before\nit once that failed.\n\nOn a latest attempt that has not finished with a result, still being\ngraded, a system error or staff cancelled, `last_good` is the latest\nearlier attempt that did, the one its submission counts meanwhile on\nthe leaderboards and to its contestant; null on any other, and when no\nattempt has a result.\n\nAn attempt that is `over_limit` was made to grade a delayed submission\nagain and ended at once, run by nothing, since its entrant had no room\nleft under the task's most submissions: `limit` is that most, null on\nevery other status. On a latest attempt of a submission with no result\nthat reads as `system_error` or `over_limit`, `retry_limit` is the\ntask's most when a retry now would end over the limit, so the retry's\nconfirmation says so before it runs (\"Not graded: the entrant has\nreached the limit of 10 submissions for this task.\"); null otherwise,\nwhen a retry would grade it. `regrade` is the regrade of many the\nattempt belongs to, null for none; `change`, given only on the feed read\nby `regrade`, what that regrade did to the submission. `scored` says\nwhether the grading has scoring, so staff may score it again.",
         "properties": {
           "attempt": {
             "title": "Attempt",
@@ -2295,6 +2295,10 @@
             ],
             "title": "Retry Limit"
           },
+          "scored": {
+            "title": "Scored",
+            "type": "boolean"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -2351,7 +2355,8 @@
           "limit",
           "retry_limit",
           "regrade",
-          "change"
+          "change",
+          "scored"
         ],
         "title": "Grading",
         "type": "object"
@@ -14267,6 +14272,77 @@
           }
         },
         "summary": "Grade a finished grading again as a new attempt",
+        "tags": [
+          "gradings"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/gradings/{grading}/score-again": {
+      "post": {
+        "description": "The grading, its scoring queued again at the publication it last\nscored against, any of it still open stopped. One that is not done is\n`wrong_status` with its status as `current`; an earlier attempt, or a\ngrading with no scoring, is `conflict`.",
+        "operationId": "scoreGradingAgain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grading",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Grading",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "title": "Task",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grading"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Run a done grading's scoring again, the grading kept",
         "tags": [
           "gradings"
         ]
