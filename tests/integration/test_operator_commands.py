@@ -1,8 +1,9 @@
-"""The operator's two commands, run as `unicon ...` over the fake: an org
+"""The operator's three commands, run as `unicon ...` over the fake: an org
 made whatever the setting says, with its named admin able to administer it,
 an org that fails halfway refused with its reason, a description
 longer than the forge takes refused before forge is called, and an account
-whose first password is printed once and which then signs in.
+whose first password is printed once and which then signs in, and a
+machine of the platform's own, whose line and token are printed once.
 """
 
 import httpx
@@ -99,3 +100,14 @@ async def test_create_org_refuses_a_description_over_255_characters_before_forge
         "The description is longer than 255 characters, the most the forge takes.\n"
     )
     assert forge.calls == []
+
+
+async def test_add_machine_prints_the_line_and_the_token_of_a_machine_of_ours(
+    unicon: Command, forge: FakeForge, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = await unicon(["add-machine"])
+
+    assert code == 0
+    made, line, token, once = capsys.readouterr().out.splitlines()
+    assert made.startswith("Machine machine-") and line.endswith("--owner ours")
+    assert token.startswith("Token, which it asks for: ") and once == "It is shown only this once."
