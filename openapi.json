@@ -99,6 +99,21 @@
         "title": "Account",
         "type": "object"
       },
+      "AddMachine": {
+        "description": "The machine's name, such as `Lab PC 3 (RTX 4090)`.",
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AddMachine",
+        "type": "object"
+      },
       "Announcement": {
         "description": "One announcement: where it is, by the names of its contest and task,\nits number there, what it says, when it was posted, whether it is\nclosed, whether it answers a question, and, for an organiser, which.",
         "properties": {
@@ -18795,7 +18810,7 @@
         ]
       },
       "post": {
-        "description": "The command to run on the machine, and the token it asks for, shown only here.",
+        "description": "The command to run on the machine, and the token it asks for, shown only here.\n`invalid_name` for a name that is empty, too long or not printable;\n`conflict` when another of the org's machines has it, ignoring case.",
         "operationId": "addMachine",
         "parameters": [
           {
@@ -18808,6 +18823,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMachine"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {

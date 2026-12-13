@@ -11,9 +11,9 @@ whole org before it returns, and a step that fails is a refusal like any
 other, after which the operator runs it again. `create-account` makes a
 person's account at the forge for a deployment whose sign-up is closed, and
 prints its first password once. `add-machine` makes a grading machine of
-the platform's own, the same way an org's admin adds one of the org's, and
-prints the line to run on it and, apart, the token it asks for, once. A
-refusal prints its reason and exits 1.
+the platform's own under the name given, the same way an org's admin adds
+one of the org's, and prints the line to run on it and, apart, the token it
+asks for, once. A refusal prints its reason and exits 1.
 """
 
 import argparse
@@ -59,7 +59,10 @@ def main(argv: list[str] | None = None) -> int:
     create_account.add_argument("username")
     create_account.add_argument("--email", required=True)
 
-    commands.add_parser("add-machine", help="make a grading machine of the platform's own")
+    add_machine = commands.add_parser(
+        "add-machine", help="make a grading machine of the platform's own"
+    )
+    add_machine.add_argument("name", help="such as 'Lab PC 3 (RTX 4090)'")
 
     args = parser.parse_args(argv)
     if args.command == "api":
@@ -76,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "create-account":
         return _as_operator(lambda: _create_account(args.username, args.email))
     if args.command == "add-machine":
-        return _as_operator(_add_machine)
+        return _as_operator(lambda: _add_machine(args.name))
     return _write_openapi(args.output)
 
 
@@ -147,8 +150,8 @@ async def _create_account(username: str, email: str) -> int:
     return 0
 
 
-async def _add_machine() -> int:
-    added = await machines.add_ours()
+async def _add_machine(name: str) -> int:
+    added = await machines.add_ours(name)
     print(f"Machine {added.name} made. Run this on it as root:")
     print(added.command)
     print(f"Token, which it asks for: {added.token}")

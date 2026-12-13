@@ -1,7 +1,7 @@
-"""An org's grading machines, for its admin: add one, given the command
-that sets it up and, apart, the token the command asks for, shown once;
-list them with what each has; and remove one at once. Forge reads and
-changes them at the CI and keeps none of its own.
+"""An org's grading machines, for its admin: add one under a name they
+give, given the command that sets it up and, apart, the token the command
+asks for, shown once; list them with what each has; and remove one at
+once. Forge reads and changes them at the CI and keeps none of its own.
 """
 
 from typing import Annotated
@@ -12,6 +12,7 @@ from forge.api.access import Organiser
 from forge.api.types import OrgId, Role, ScopeKind
 
 from unicon.api.guard import PREFIX, require
+from unicon.schemas.machines import AddMachine
 
 CREATED = status.HTTP_201_CREATED
 NO_CONTENT = status.HTTP_204_NO_CONTENT
@@ -30,9 +31,11 @@ async def list_machines(organiser: Admin) -> list[machines.OrgMachine]:
 
 
 @router.post(MACHINES, operation_id="addMachine", summary="Add a machine", status_code=CREATED)
-async def add_machine(organiser: Admin) -> machines.NewMachine:
-    """The command to run on the machine, and the token it asks for, shown only here."""
-    return await machines.add(organiser, OrgId(organiser.scope.org))
+async def add_machine(organiser: Admin, body: AddMachine) -> machines.NewMachine:
+    """The command to run on the machine, and the token it asks for, shown only here.
+    `invalid_name` for a name that is empty, too long or not printable;
+    `conflict` when another of the org's machines has it, ignoring case."""
+    return await machines.add(organiser, OrgId(organiser.scope.org), body.name)
 
 
 @router.delete(
