@@ -14,7 +14,10 @@ roles only further in has their roles read twice more, once to find one and
 once to check it, and the `Organiser` is theirs at that narrower scope. A
 forge that does not answer the read that finds one is `forge_unavailable`.
 Holding none, or naming a scope that is not there, is `forbidden`, naming
-the address.
+the address. The lists of an org's contests and a contest's tasks answer
+the same people with what they hold a role in, and someone holding none
+with none: `listing(at)` is their dependency, handing the route no
+`Organiser` for them.
 
 The URL of each kind of scope is here too, beside the function that reads a
 scope back out of it, so the path and the scope it names are written in one
@@ -148,4 +151,36 @@ def _anywhere_in_contest() -> Guard:
 ANYWHERE: dict[ScopeKind, Guard] = {
     ScopeKind.ORG: _anywhere_in_org(),
     ScopeKind.CONTEST: _anywhere_in_contest(),
+}
+
+
+Lister = Callable[..., Awaitable[Organiser | None]]
+
+
+def listing(at: ScopeKind = ScopeKind.ORG) -> Lister:
+    """The dependency for a list under the `at` prefix, an org or a
+    contest, that answers with the ones the caller holds a role in: the
+    caller as `anywhere(at)` finds them, or None when they hold no role
+    there or in it.
+    """
+    return LISTING[at]
+
+
+def _listing_in_org() -> Lister:
+    async def guard(session: CurrentSession, org: str) -> Organiser | None:
+        return await access.holder_at(session, org)
+
+    return guard
+
+
+def _listing_in_contest() -> Lister:
+    async def guard(session: CurrentSession, org: str, contest: str) -> Organiser | None:
+        return await access.holder_at(session, org, contest)
+
+    return guard
+
+
+LISTING: dict[ScopeKind, Lister] = {
+    ScopeKind.ORG: _listing_in_org(),
+    ScopeKind.CONTEST: _listing_in_contest(),
 }

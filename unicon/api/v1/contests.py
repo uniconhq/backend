@@ -1,7 +1,8 @@
 """Making a contest in an org, listing the org's contests and reading one,
 each with its state and dates. Creating needs the manager role at the org
-and makes the contest before it answers, the list needs the observer role
-there, and reading one the observer role at the contest.
+and makes the contest before it answers, the list answers with the contests
+the caller holds a role in, none for someone holding none, and reading one
+needs the observer role at the contest.
 """
 
 from typing import Annotated
@@ -13,7 +14,7 @@ from forge.api.contests import Listed
 from forge.api.types import Named as NamedRecord
 from forge.api.types import OrgId, Role, ScopeKind
 
-from unicon.api.guard import PREFIX, require
+from unicon.api.guard import PREFIX, listing, require
 from unicon.schemas.contests import CreateContest, ListedContest, Named
 
 CREATED = status.HTTP_201_CREATED
@@ -22,7 +23,7 @@ CONTEST = PREFIX[ScopeKind.CONTEST]
 
 router = APIRouter(tags=["contests"])
 
-OrgObserver = Annotated[Organiser, Depends(require(Role.OBSERVER))]
+OrgHolder = Annotated[Organiser | None, Depends(listing())]
 OrgManager = Annotated[Organiser, Depends(require(Role.MANAGER))]
 ContestObserver = Annotated[Organiser, Depends(require(Role.OBSERVER, ScopeKind.CONTEST))]
 
@@ -44,10 +45,12 @@ async def create_contest(organiser: OrgManager, body: CreateContest) -> NamedRec
     summary="The org's contests",
     response_model=list[ListedContest],
 )
-async def list_contests(organiser: OrgObserver) -> tuple[Listed, ...]:
-    """The contests the forge lets the caller read, by name, each with its
-    state and dates and what the caller may do there.
+async def list_contests(organiser: OrgHolder) -> tuple[Listed, ...]:
+    """The contests the caller holds a role in or above, by name, each with
+    its state and dates and what the caller may do there.
     """
+    if organiser is None:
+        return ()
     return await contests.list_contests(organiser, OrgId(organiser.scope.org))
 
 

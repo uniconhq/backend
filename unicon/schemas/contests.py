@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Literal
 
 from forge.api.contest_home import State
-from forge.api.tasks import PlaceMay, TakeOut
+from forge.api.tasks import Missing, PlaceMay, TakeOut
 from pydantic import BaseModel, ConfigDict, Field
 
 from unicon.schemas.publications import DefinitionError, Publication
@@ -114,8 +114,11 @@ class TaskState(BaseModel):
     it was made. `statement_written` says whether the latest publication
     holds a statement, there, not blank and not the starter's placeholder,
     false when nothing is published, and `head_statement_written` the same
-    of the head. `results` says where the task's results stand, and `may`
-    what the caller may do at the task.
+    of the head. `results` says where the task's results stand, `may`
+    what the caller may do at the task, and `missing` what the task still
+    needs before it is ready: its statement, `statement`, then each part
+    of `task.yaml` its save is refused at, by its top key, with the first
+    problem there, the parts in the save's order.
     """
 
     head: str
@@ -127,6 +130,7 @@ class TaskState(BaseModel):
     results: Results
     may: PlaceMay
     toolchains: dict[str, Toolchain] = Field(default_factory=dict)
+    missing: list[Missing]
 
 
 class TaskDetail(TaskState):
@@ -162,7 +166,9 @@ class TaskStanding(BaseModel):
     any entrant's, and `take_out` what taking it out of the contest would
     do, for the dialog that asks first: `remove`, while it has none, which
     deletes it, or `withdraw`, once it has; null while it is withdrawn,
-    when it can only be put back.
+    when it can only be put back. `marks` is how many of its submissions
+    an entrant may mark, its entry's or the default, null while no
+    leaderboard reads the ones marked.
     """
 
     task: Named
@@ -172,6 +178,7 @@ class TaskStanding(BaseModel):
     withdrawn: bool
     submissions: int
     take_out: TakeOut | None
+    marks: int | None
 
 
 class TakeOutRequest(BaseModel):

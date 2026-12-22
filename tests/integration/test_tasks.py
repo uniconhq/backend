@@ -49,8 +49,11 @@ async def test_a_new_task_is_an_unsaved_draft_with_nothing_wrong(
     body = state.json()
     assert (body["latest"], body["draft"], body["errors"]) == (None, True, [])
     assert (body["statement_written"], body["head_statement_written"]) == (False, False)
+    assert body["missing"] == [{"part": "statement", "text": "The statement is not written yet."}]
     assert body["head"]
     assert (await client.get(f"{TASK}/publications")).json() == []
+    [standing] = (await client.get(STANDINGS)).json()
+    assert (standing["state"]["missing"], standing["marks"]) == (body["missing"], None)
 
 
 async def test_a_tasks_state_says_what_the_caller_may_do_and_what_a_picture_may_be(
@@ -244,11 +247,14 @@ async def test_a_task_naming_no_workflow_gets_a_form_saying_why(
     assert form.json()["problem"]
 
 
-async def test_a_contestant_reads_neither_the_standings_nor_the_form(
+async def test_a_contestant_is_told_no_standings_and_reads_no_form(
     client: httpx.AsyncClient, entered: FakeForge
 ) -> None:
-    for refused in (await client.get(STANDINGS), await client.get(FORM)):
-        assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
+    standings = await client.get(STANDINGS)
+    refused = await client.get(FORM)
+
+    assert (standings.status_code, standings.json()) == (200, [])
+    assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
 
 
 async def test_a_refused_publication_lists_each_check_that_refused_it(

@@ -27,3 +27,29 @@ class GrantRequest(BaseModel):
 
     username: str
     role: Role
+
+
+class RoleAbilities(BaseModel):
+    """What a role lets its holder do at a kind of place: everything the
+    role `below` it does, null for the lowest, and each thing it `adds`, a
+    sentence a person reads.
+    """
+
+    below: Role | None
+    adds: list[str]
+
+
+class AbilitiesAt(BaseModel):
+    """Each role's abilities at one kind of place, the lowest first."""
+
+    observer: RoleAbilities
+    manager: RoleAbilities
+    admin: RoleAbilities
+
+
+class Abilities(BaseModel):
+    """Each role's abilities at an org, a contest and a task."""
+
+    org: AbilitiesAt
+    contest: AbilitiesAt
+    task: AbilitiesAt

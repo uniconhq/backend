@@ -70,3 +70,11 @@ Values = Annotated[
 """A mapping forge reads or writes as a file, such as a request: a number
 that is not whole goes in as a decimal, as forge reads a file, and out as a
 JSON number, so it reads back as it was saved."""
+
+Tree = Annotated[
+    Any,
+    AfterValidator(_decimals),
+    PlainSerializer(_numbers, when_used="json"),
+]
+"""A block tree, or any value a request holds, read and served as `Values`
+reads and serves the values it holds."""

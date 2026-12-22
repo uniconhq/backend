@@ -243,16 +243,25 @@ async def _written_as_asked(
     return await client.request(method, url, json=confirmed, headers=ORIGIN)
 
 
-async def test_a_file_written_while_the_contest_runs_asks_and_is_confirmed(
+async def test_a_file_saved_while_the_contest_runs_asks_and_is_confirmed(
     client: httpx.AsyncClient, running: FakeForge
 ) -> None:
     statement = await read(client, f"{TASK}/files/statement.md")
 
     written = await _written_as_asked(
         client,
-        "PUT",
-        f"{TASK}/files/statement.md",
-        {"encoding": "utf-8", "content": "Now add.\n", "token": statement["token"]},
+        "POST",
+        f"{TASK}/save",
+        {
+            "changes": [
+                {
+                    "path": "statement.md",
+                    "encoding": "utf-8",
+                    "content": "Now add.\n",
+                    "token": statement["token"],
+                }
+            ]
+        },
     )
     assert (written.status_code, written.json()["number"]) == (200, 2), written.text
 

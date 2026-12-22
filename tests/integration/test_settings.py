@@ -141,3 +141,17 @@ async def test_reading_the_settings_needs_a_role_there(
     refused = await client.get(f"{CONTEST}/settings")
 
     assert refused.status_code in (403, 404)
+
+
+async def test_the_settings_say_what_keeps_the_contest_from_opening_and_what_a_way_in_takes(
+    client: httpx.AsyncClient, sum_task: FakeForge
+) -> None:
+    settings = await read(client, f"{CONTEST}/settings")
+
+    assert settings["opening"] == [
+        {"text": "A · sum: it is not published yet.", "task": "sum", "card": None}
+    ]
+    assert settings["defaults"] == {
+        "ways": [{"signup": {}}],
+        "approval": {"invite": "auto", "signup": "manual"},
+    }

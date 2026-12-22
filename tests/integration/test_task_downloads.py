@@ -44,9 +44,9 @@ async def _version(client: httpx.AsyncClient, path: str) -> str:
 async def _write(client: httpx.AsyncClient, path: str, content: str) -> None:
     current = await client.get(f"{TASK}/files/{path}")
     token = current.json()["token"] if current.status_code == 200 else None
-    written = await client.put(
-        f"{TASK}/files/{path}",
-        json={"encoding": "utf-8", "content": content, "token": token},
+    written = await client.post(
+        f"{TASK}/save",
+        json={"changes": [{"path": path, "encoding": "utf-8", "content": content, "token": token}]},
         headers=ORIGIN,
     )
     assert written.status_code == 200, written.text

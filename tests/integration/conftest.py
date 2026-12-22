@@ -354,12 +354,17 @@ async def publish(client: httpx.AsyncClient, task: str = TASK) -> None:
     if state["latest"] is not None and state["statement_written"] and not state["draft"]:
         return
     statement = await read(client, f"{task}/files/statement.md")
-    saved = await client.put(
-        f"{task}/files/statement.md",
+    saved = await client.post(
+        f"{task}/save",
         json={
-            "encoding": "utf-8",
-            "content": "Add two numbers.\n",
-            "token": statement["token"],
+            "changes": [
+                {
+                    "path": "statement.md",
+                    "encoding": "utf-8",
+                    "content": "Add two numbers.\n",
+                    "token": statement["token"],
+                }
+            ],
             "confirm": True,
         },
         headers=ORIGIN,

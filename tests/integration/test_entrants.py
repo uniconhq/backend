@@ -319,3 +319,27 @@ async def test_an_approval_warning_reaches_the_client_and_confirmation_approves(
     approved = await client.post(f"{one}/approve", json={"confirm": True}, headers=ORIGIN)
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "approved"
+
+
+async def test_the_panel_says_what_the_caller_may_change_of_their_entrant_and_why_not(
+    client: httpx.AsyncClient, world: FakeForge
+) -> None:
+    await run_contest(client, visibility="everyone")
+    await sign_in_as(client, world, 20)
+    outside = (await client.get(MINE)).json()
+
+    await _register_carol(client, world)
+    panel = (await client.get(MINE)).json()
+    refused = await client.put(f"{MINE}/name", json={"name": "Adders"}, headers=ORIGIN)
+    stays = await client.post(f"{MINE}/leave", headers=ORIGIN)
+
+    assert outside["may"] == {
+        "rename": "Everyone enters this contest alone, so there is no team name to give.",
+        "invite": "Everyone enters this contest alone, so there is no team to invite anyone into.",
+        "leave": "You have not entered this contest.",
+        "move": None,
+    }
+    assert outside["leaving_deletes"] is False
+    assert panel["may"]["leave"] == stays.json()["detail"]
+    assert panel["may"]["rename"] == refused.json()["detail"]
+    assert panel["leaving_deletes"] is True

@@ -251,3 +251,23 @@ async def test_the_feed_and_the_queue_need_a_session(
 
     for refused in (await client.get(FEED), await client.get(QUEUE)):
         assert (refused.status_code, refused.json()["code"]) == (401, "unauthenticated")
+
+
+async def test_each_row_says_what_the_caller_may_do_to_it_and_why_not(
+    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup, clock: FakeClock
+) -> None:
+    carols, bobs = await _two(client, entered, held_setup)
+    waiting = {row["grading"]["id"]: row["may"] for row in (await client.get(FEED)).json()}
+    await stuck(client, clock)
+
+    failed = {row["grading"]["id"]: row["may"] for row in (await client.get(FEED)).json()}
+    refused = await client.post(f"{TASK}/gradings/{bobs}/score-again", headers=ORIGIN)
+
+    assert waiting[carols] == {
+        "retry": "This grading is starting and has not finished, so it cannot be retried yet.",
+        "score_again": "Only a done grading can be scored again, and this one is starting.",
+        "cancel": "Only a grading that failed with a system error can be cancelled, and this "
+        "one is starting.",
+    }
+    assert failed[bobs]["retry"] is None and failed[bobs]["cancel"] is None
+    assert failed[bobs]["score_again"] == refused.json()["detail"]

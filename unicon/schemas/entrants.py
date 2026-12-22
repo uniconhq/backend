@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
-from forge.api.entrants import Locks, Status, WayKind
+from forge.api.entrants import EntryMay, Locks, Status, WayKind
 from pydantic import BaseModel, Field, PlainSerializer
 
 from unicon.schemas.account import Account, Person
@@ -216,6 +216,12 @@ class MyEntry(BaseModel):
     ask them for a code, true only when a code would let them in; and the
     contest's sizes, the most and the fewest people in an entrant, and when
     an entrant's roster locks, at the `start` or at its `first_submission`.
+    `may` says whether the caller may rename their entrant, invite someone
+    into it, leave it, and move to another by accepting its invite: null
+    for each they may, and otherwise the sentence the change would be
+    refused with before it looks at what it is given. `leaving_deletes`
+    says whether their leaving would delete the entrant, nobody being left
+    in it and nothing submitted.
     """
 
     entrant: Entrant | None
@@ -227,6 +233,8 @@ class MyEntry(BaseModel):
     most: int
     fewest: int
     locks: Locks
+    may: EntryMay
+    leaving_deletes: bool
 
 
 class Entered(BaseModel):

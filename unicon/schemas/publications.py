@@ -15,6 +15,7 @@ from pydantic import BaseModel, BeforeValidator, model_validator
 
 from unicon.schemas.exact import Exact, Values
 from unicon.schemas.files import Encoding, written_content
+from unicon.schemas.formulas import Formula
 from unicon.schemas.submissions import Outcome
 
 
@@ -138,15 +139,22 @@ class FileChange(BaseModel):
 class TaskRequest(BaseModel):
     """The task request at the head, which forge builds the task's
     Forgejo files and `task.yaml` from, with the token a save carries back
-    and the version it was read at."""
+    and the version it was read at, and each of its values as a page shows
+    it, by name: its line and what it gives."""
 
     request: Values
     token: str
     version: str
+    formulas: dict[str, Formula]
 
     @classmethod
     def of(cls, found: ForgeTaskRequest) -> Self:
-        return cls(request=found.request, token=found.token, version=found.version)
+        return cls(
+            request=found.request,
+            token=found.token,
+            version=found.version,
+            formulas={name: Formula.of(each) for name, each in found.formulas.items()},
+        )
 
 
 class RequestChange(BaseModel):

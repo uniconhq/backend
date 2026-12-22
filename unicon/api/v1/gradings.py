@@ -520,6 +520,7 @@ def _entry(row: gradings.FeedEntry) -> dict[str, Any]:
         "label": row.label,
         "by": row.by,
         "may_manage": row.may_manage,
+        "may": row.may,
     }
 
 

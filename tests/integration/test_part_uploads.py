@@ -43,9 +43,9 @@ async def test_task_parts_are_stored_before_the_existing_file_save_uses_them(
     upload = await _sent(client, world, base, b"task data")
     await held_setup.settle()
     assert (await client.get(f"{base}/{upload}")).json()["status"] == "stored"
-    saved = await client.put(
-        f"{TASK}/files/data.bin",
-        json={"upload": upload, "token": None, "confirm": True},
+    saved = await client.post(
+        f"{TASK}/save",
+        json={"changes": [{"path": "data.bin", "upload": upload, "token": None}], "confirm": True},
         headers=ORIGIN,
     )
     assert saved.status_code == 200, saved.text

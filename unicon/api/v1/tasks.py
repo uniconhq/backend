@@ -2,16 +2,15 @@
 with where it stands and its timeline, where a task's files stand against
 its publications, its publications, the form of the workflow it names, and
 the save, which is how a task is published, and releasing a task's
-results or taking a release back. Creating needs the manager role
-at the contest and makes the task before it answers, and the lists the
-observer role there; taking a task out of the contest and putting a withdrawn one back need the
-manager role at the contest. The task's own
-routes need the observer role at the task, the staff preview of a draft
-`show` among them, and the save, a release and a take-back the manager
-role.
-Whether a task is released to the
-caller needs only a session: it is what a contestant is told, and a contest
-hidden from the caller answers as no such task.
+results or taking a release back. Creating needs the manager role at the
+contest and makes the task before it answers, and the lists answer with
+the tasks the caller holds a role at, none for someone holding none;
+taking a task out of the contest and putting a withdrawn one back need the
+manager role at the contest. The task's own routes need the observer role
+at the task, the staff preview of a draft `show` among them, and the save,
+a release and a take-back the manager role. Whether a task is released to
+the caller needs only a session: it is what a contestant is told, and a
+contest hidden from the caller answers as no such task.
 """
 
 import dataclasses
@@ -25,7 +24,7 @@ from forge.api.types import ConflictToken, Edit, Role, ScopeKind, VersionId
 from forge.api.types import Named as NamedRecord
 
 from unicon.api.deps import CurrentSession
-from unicon.api.guard import PREFIX, TaskAtPath, require
+from unicon.api.guard import PREFIX, TaskAtPath, listing, require
 from unicon.api.v1.contest_home import PICTURES
 from unicon.schemas.contests import (
     CreateTask,
@@ -61,7 +60,7 @@ TASK = PREFIX[ScopeKind.TASK]
 
 router = APIRouter(tags=["tasks"])
 
-ContestObserver = Annotated[Organiser, Depends(require(Role.OBSERVER, ScopeKind.CONTEST))]
+ContestHolder = Annotated[Organiser | None, Depends(listing(ScopeKind.CONTEST))]
 ContestManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.CONTEST))]
 TaskObserver = Annotated[Organiser, Depends(require(Role.OBSERVER, ScopeKind.TASK))]
 TaskManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.TASK))]
@@ -87,10 +86,12 @@ async def create_task(organiser: ContestManager, body: CreateTask) -> NamedRecor
     summary="The contest's tasks",
     response_model=list[ListedTask],
 )
-async def list_tasks(organiser: ContestObserver) -> tuple[tasks.ListedTask, ...]:
-    """The tasks the forge lets the caller read, by name, each with whether
-    they manage it.
+async def list_tasks(organiser: ContestHolder) -> tuple[tasks.ListedTask, ...]:
+    """The tasks the caller holds a role at or above, by name, each with
+    whether they manage it.
     """
+    if organiser is None:
+        return ()
     return await tasks.list_tasks(organiser, contests.contest_id_of(organiser.scope))
 
 
@@ -100,13 +101,16 @@ async def list_tasks(organiser: ContestObserver) -> tuple[tasks.ListedTask, ...]
     summary="The contest's tasks in its order, each with where it stands and its timeline",
     response_model=list[TaskStanding],
 )
-async def list_task_standings(organiser: ContestObserver) -> tuple[tasks.TaskStanding, ...]:
-    """Every task the contest's `tasks` lists, in that order, each with its
+async def list_task_standings(organiser: ContestHolder) -> tuple[tasks.TaskStanding, ...]:
+    """Every task the contest's `tasks` lists that the caller holds a role
+    at or above, in that order, each with its
     letter, its latest publication, whether a draft sits on it and the
     draft's errors, and its timeline. A task the contest does not list is
     not here. Settings that do not read are `invalid_definition`, naming
     `contest.yaml`, with every one of its `errors` at its path.
     """
+    if organiser is None:
+        return ()
     return await tasks.standing(organiser, contests.contest_id_of(organiser.scope))
 
 

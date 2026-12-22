@@ -160,15 +160,24 @@ async def test_a_rollback_writes_the_older_file_back_as_a_new_change(
     assert history[0]["version"] == rolled.json()["version"]
 
 
-async def test_a_task_write_is_a_save_and_answers_as_one(
+async def test_a_tasks_file_is_written_only_by_the_tasks_save(
     client: httpx.AsyncClient, sum_task: FakeForge
 ) -> None:
     example = await read(client, f"{TASK}/files/1.in")
 
     written = await _put(client, f"{TASK}/files/1.in", "1 2\n", example["token"])
+    saved = await client.post(
+        f"{TASK}/save",
+        json={
+            "changes": [
+                {"path": "1.in", "content": "1 2\n", "encoding": "utf-8", "token": example["token"]}
+            ]
+        },
+        headers=ORIGIN,
+    )
 
-    assert written.status_code == 200
-    assert written.json()["number"] == 1
+    assert written.status_code == 405
+    assert (await prepared(client, saved)).json()["number"] == 1
 
 
 async def test_a_managers_change_to_an_admin_only_key_is_refused_naming_it(
@@ -224,7 +233,9 @@ async def test_a_path_that_leaves_the_place_is_refused_before_the_forge_is_asked
     sum_task.reset_calls()
 
     read_refused = await client.get(f"{TASK}/files/%2E%2E%2Fother.task%2Ftask.yaml")
-    write_refused = await _put(client, f"{TASK}/files/%2E%2E%2Fother.task%2Ftask.yaml", "x", None)
+    write_refused = await _put(
+        client, f"{CONTEST}/files/%2E%2E%2Fother.task%2Ftask.yaml", "x", None
+    )
 
     for refused in (read_refused, write_refused):
         assert refused.status_code == 422

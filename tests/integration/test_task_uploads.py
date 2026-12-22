@@ -101,7 +101,7 @@ async def test_an_organisers_upload_is_saved_into_the_task_and_read_as_an_upload
     assert all(entry["upload"] is None for entry in top.json())
 
 
-async def test_a_write_of_one_file_takes_an_upload_in_place_of_content(
+async def test_an_upload_saved_again_replaces_the_one_before(
     client: httpx.AsyncClient, sum_task: FakeForge
 ) -> None:
     first = await _uploaded(client, sum_task)
@@ -109,11 +109,7 @@ async def test_a_write_of_one_file_takes_an_upload_in_place_of_content(
     current = await read(client, f"{TASK}/files/{PATH}")
     again = await _uploaded(client, sum_task, content=DATA + b"one more row\n")
 
-    written = await client.put(
-        f"{TASK}/files/{PATH}",
-        json={"upload": again["id"], "token": current["token"], "message": "Again"},
-        headers=ORIGIN,
-    )
+    written = await _save(client, {"path": PATH, "upload": again["id"], "token": current["token"]})
     history = await client.get(f"{TASK}/history", params={"path": PATH})
 
     assert written.status_code == 200, written.text
@@ -122,17 +118,17 @@ async def test_a_write_of_one_file_takes_an_upload_in_place_of_content(
     assert (await read(client, f"{TASK}/files/{PATH}"))["upload"]["size"] == len(DATA) + 13
 
 
-async def test_a_write_of_an_upload_while_the_contest_runs_asks_and_is_confirmed(
+async def test_a_save_of_an_upload_while_the_contest_runs_asks_and_is_confirmed(
     client: httpx.AsyncClient, sum_task: FakeForge
 ) -> None:
     await run_contest(client)
     upload = await _uploaded(client, sum_task)
-    body: dict[str, Any] = {"upload": upload["id"], "token": None}
+    body: dict[str, Any] = {"changes": [{"path": PATH, "upload": upload["id"], "token": None}]}
 
-    asked = await client.put(f"{TASK}/files/{PATH}", json=body, headers=ORIGIN)
+    asked = await client.post(f"{TASK}/save", json=body, headers=ORIGIN)
     assert (asked.status_code, asked.json()["code"]) == (409, "confirmation_required")
     confirmed = {**body, "confirm": True, "asked": asked.json()["asked"]}
-    written = await client.put(f"{TASK}/files/{PATH}", json=confirmed, headers=ORIGIN)
+    written = await client.post(f"{TASK}/save", json=confirmed, headers=ORIGIN)
 
     assert (written.status_code, written.json()["number"]) == (200, 2), written.text
 
@@ -174,13 +170,8 @@ async def test_a_change_gives_content_or_an_upload_and_never_both(
 
     both = await _save(client, {"path": PATH, "content": "x", "upload": upload, "token": None})
     neither = await _save(client, {"path": PATH, "token": None})
-    written = await client.put(
-        f"{TASK}/files/{PATH}",
-        json={"content": "x", "upload": upload, "token": None},
-        headers=ORIGIN,
-    )
 
-    for refused in (both, neither, written):
+    for refused in (both, neither):
         assert (refused.status_code, refused.json()["code"]) == (422, "validation_error")
 
 

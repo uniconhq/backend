@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from forge.api.gradings import GradingStatus, Submitter
+from forge.api.gradings import GradingMay, GradingStatus, Submitter
 from forge.api.regrades import ChangeKind, RegradeCause
 from pydantic import BaseModel, Field, field_validator
 
@@ -326,8 +326,10 @@ class FeedEntry(BaseModel):
     `entrant_name`, the name it is shown under, and the member who
     submitted it by `user_id` and `username`, both null when a reconcile
     found it at the forge, the username null when the forge did not say.
-    `may_manage` says whether the caller manages its task, so may cancel
-    or retry it.
+    `may_manage` says whether the caller manages its task, so may rejudge
+    it, and `may` whether they may retry the grading, score it again and
+    cancel it: null for each they may, and otherwise the sentence the
+    action would be refused with.
     """
 
     grading: Grading
@@ -335,6 +337,7 @@ class FeedEntry(BaseModel):
     label: str | None
     by: Submitter
     may_manage: bool
+    may: GradingMay
 
 
 class Rejudged(BaseModel):

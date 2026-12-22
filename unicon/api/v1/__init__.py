@@ -15,6 +15,7 @@ from unicon.api.v1 import (
     contests,
     entrants,
     files,
+    formulas,
     gradings,
     hold,
     invites,
@@ -37,6 +38,7 @@ router = APIRouter(prefix="/api/v1")
 router.include_router(server_time.router)
 router.include_router(auth.router)
 router.include_router(me.router)
+router.include_router(roles.abilities)
 router.include_router(invites.mine)
 router.include_router(orgs.router)
 router.include_router(machines.router)
@@ -54,6 +56,7 @@ router.include_router(hold.router)
 router.include_router(marks.router)
 router.include_router(blocks.router)
 router.include_router(workflows.router)
+router.include_router(formulas.router)
 router.include_router(announcements.reading)
 router.include_router(clarifications.router)
 router.include_router(live.router)

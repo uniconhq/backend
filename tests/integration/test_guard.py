@@ -5,8 +5,10 @@ holding exactly that role there. A role held at a broader scope counts, one
 held at a narrower scope does not reach up, and a request reads the caller's
 roles once. The few reads open to any role at a scope or anything in it are
 in a table of their own: a role at the scope or at any narrower one is
-admitted, and none there is refused naming the address. Every route under an
-org is in one of the two tables but the ones that need only a session, such
+admitted, and none there is refused naming the address. The lists of
+contests and of tasks answer anyone signed in with the ones they hold a role
+in, none for someone holding none. Every route under an
+org is in one of the tables but the ones that need only a session, such
 as those a contestant calls, and the ones open to a visitor, such as a task's
 public files and the inputs it shows, so a route added there is held to the guard the day it
 exists. Every route anywhere that needs no
@@ -106,13 +108,11 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("GET", f"{ORG}/roles", None, Role.OBSERVER, ACME),
     ("POST", f"{ORG}/roles", CAROL, Role.MANAGER, ACME),
     ("DELETE", f"{ORG}/roles/20", None, Role.MANAGER, ACME),
-    ("GET", f"{ORG}/contests", None, Role.OBSERVER, ACME),
     ("POST", f"{ORG}/contests", {"name": "autumn"}, Role.MANAGER, ACME),
     ("GET", CONTEST, None, Role.OBSERVER, SPRING),
     ("GET", f"{CONTEST}/roles", None, Role.OBSERVER, SPRING),
     ("POST", f"{CONTEST}/roles", CAROL, Role.MANAGER, SPRING),
     ("DELETE", f"{CONTEST}/roles/20", None, Role.MANAGER, SPRING),
-    ("GET", f"{CONTEST}/tasks", None, Role.OBSERVER, SPRING),
     ("POST", f"{CONTEST}/tasks", {"name": "product"}, Role.MANAGER, SPRING),
     ("GET", f"{CONTEST}/organise/entrants", None, Role.OBSERVER, SPRING),
     ("POST", f"{ENTRANT}/approve", None, Role.MANAGER, SPRING),
@@ -131,7 +131,6 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("PUT", f"{CONTEST}/settings", {"values": {}, "token": None}, Role.MANAGER, SPRING),
     ("PUT", f"{CONTEST}/files/notes.md", NEW_FILE, Role.MANAGER, SPRING),
     ("POST", f"{CONTEST}/files/notes.md/rollback", ROLLBACK, Role.MANAGER, SPRING),
-    ("GET", f"{CONTEST}/organise/tasks", None, Role.OBSERVER, SPRING),
     ("GET", TASK, None, Role.OBSERVER, SUM),
     ("GET", f"{TASK}/workflow-form", None, Role.OBSERVER, SUM),
     ("GET", f"{TASK}/publications", None, Role.OBSERVER, SUM),
@@ -148,7 +147,6 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("GET", f"{TASK}/files/task.yaml", None, Role.OBSERVER, SUM),
     ("GET", f"{TASK}/history", None, Role.OBSERVER, SUM),
     ("GET", f"{TASK}/request", None, Role.OBSERVER, SUM),
-    ("PUT", f"{TASK}/files/tests/main/1/input", NEW_FILE, Role.MANAGER, SUM),
     ("GET", f"{TASK}/preparation", None, Role.MANAGER, SUM),
     ("GET", f"{TASK}/gradings", None, Role.OBSERVER, SUM),
     ("GET", f"{TASK}/organise/submissions/1", None, Role.OBSERVER, SUM),
@@ -210,6 +208,16 @@ ANY_ROLE: list[tuple[str, Scope]] = [
 ]
 """The reads open to anyone holding a role at the scope or at anything in it,
 each a GET."""
+LISTS: list[tuple[str, Scope]] = [
+    (f"{ORG}/contests", ACME),
+    (f"{CONTEST}/tasks", SPRING),
+    (f"{CONTEST}/organise/tasks", SPRING),
+]
+"""The lists that answer anyone signed in with the ones they hold a role
+in, none for someone holding none, each a GET."""
+EACH_LIST = pytest.mark.parametrize(
+    ("path", "scope"), LISTS, ids=[path.removeprefix(ORG) for path, _ in LISTS]
+)
 INSIDE = {ACME: [ACME, SPRING, SUM], SPRING: [SPRING, SUM]}
 EACH_OPEN_ROUTE = pytest.mark.parametrize(
     ("path", "scope"), ANY_ROLE, ids=[path.removeprefix(ORG) or "/" for path, _ in ANY_ROLE]
@@ -234,7 +242,7 @@ def test_every_route_under_an_org_is_guarded_and_in_the_table() -> None:
     ]
     guarded = {route.operation_id for _, route in under_orgs if _is_guarded(route)}
     tables = [(method, path) for method, path, *_ in ROUTES] + [
-        ("GET", path) for path, _ in ANY_ROLE
+        ("GET", path) for path, _ in [*ANY_ROLE, *LISTS]
     ]
     listed = {
         route.operation_id
@@ -415,16 +423,41 @@ async def test_a_higher_role_at_the_org_reaches_every_scope(
     assert 20 in world.state.orgs["acme"].roles[(scope, Role.OBSERVER)]
 
 
-async def test_a_role_at_a_task_alone_lists_neither_and_is_told_its_contest_and_task(
+@EACH_LIST
+async def test_a_list_answers_a_caller_holding_no_role_in_its_scope_with_none(
+    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+) -> None:
+    await _as_bob(client, world, None, scope)
+
+    answer = await client.get(path)
+
+    assert (answer.status_code, answer.json()) == (200, [])
+
+
+@EACH_LIST
+async def test_a_list_needs_a_session(
+    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+) -> None:
+    client.cookies.clear()
+
+    refused = await client.get(path)
+
+    assert (refused.status_code, refused.json()["code"]) == (401, "unauthenticated")
+
+
+async def test_a_role_at_a_task_alone_lists_its_contest_and_task_and_is_told_them(
     client: httpx.AsyncClient, world: FakeForge
 ) -> None:
     await _as_bob(client, world, Role.ADMIN, SUM)
 
     contests = await client.get(f"{ORG}/contests")
     tasks = await client.get(f"{CONTEST}/tasks")
+    standings = await client.get(f"{CONTEST}/organise/tasks")
     me = (await client.get("/api/v1/me")).json()
 
-    assert (contests.status_code, tasks.status_code) == (403, 403)
+    assert [contest["name"] for contest in contests.json()] == ["spring"]
+    assert tasks.json() == [{"name": "sum", "may_manage": True}]
+    assert [standing["task"]["name"] for standing in standings.json()] == ["sum"]
     assert me["contests"] == [{"org": "acme", "contest": "spring", "task": None}]
     assert me["tasks"] == [{"org": "acme", "contest": "spring", "task": "sum"}]
 

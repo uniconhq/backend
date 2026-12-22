@@ -1,6 +1,48 @@
 {
   "components": {
     "schemas": {
+      "Abilities": {
+        "description": "Each role's abilities at an org, a contest and a task.",
+        "properties": {
+          "contest": {
+            "$ref": "#/components/schemas/AbilitiesAt"
+          },
+          "org": {
+            "$ref": "#/components/schemas/AbilitiesAt"
+          },
+          "task": {
+            "$ref": "#/components/schemas/AbilitiesAt"
+          }
+        },
+        "required": [
+          "org",
+          "contest",
+          "task"
+        ],
+        "title": "Abilities",
+        "type": "object"
+      },
+      "AbilitiesAt": {
+        "description": "Each role's abilities at one kind of place, the lowest first.",
+        "properties": {
+          "admin": {
+            "$ref": "#/components/schemas/RoleAbilities"
+          },
+          "manager": {
+            "$ref": "#/components/schemas/RoleAbilities"
+          },
+          "observer": {
+            "$ref": "#/components/schemas/RoleAbilities"
+          }
+        },
+        "required": [
+          "observer",
+          "manager",
+          "admin"
+        ],
+        "title": "AbilitiesAt",
+        "type": "object"
+      },
       "AcceptRequest": {
         "description": "The code a sign-up asks for, when joining an entrant by a member's\ninvite needs one.",
         "properties": {
@@ -245,6 +287,14 @@
         "title": "AnsweredQuestion",
         "type": "object"
       },
+      "Approval": {
+        "enum": [
+          "auto",
+          "manual"
+        ],
+        "title": "Approval",
+        "type": "string"
+      },
       "ApproveRequest": {
         "description": "Approving an entrant whose extension would let it submit after hidden\nresults were shown. Without `confirm` nothing changes, and the answer is\n`confirmation_required` with `hiding`.",
         "properties": {
@@ -413,6 +463,45 @@
           "plain"
         ],
         "title": "BlockInput",
+        "type": "object"
+      },
+      "Blocker": {
+        "description": "Something that keeps a draft contest from opening, as the save that\nopens it is refused with it: its sentence, and, for one task, the task's\nname in `contest.yaml` and the part of it to mend, `statement`, or none\nfor the task as a whole.",
+        "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "const": "statement",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "task",
+          "card"
+        ],
+        "title": "Blocker",
         "type": "object"
       },
       "BoxInput": {
@@ -914,6 +1003,50 @@
         "title": "CheckDefinition",
         "type": "object"
       },
+      "CheckFormula": {
+        "description": "A line to check, `where` saying whose it is: `task` with its place\nin `task`, or `leaderboard` with its place in `leaderboard`.",
+        "properties": {
+          "leaderboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeaderboardPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "maxLength": 10000,
+            "title": "Text",
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "task",
+              "leaderboard"
+            ],
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "where"
+        ],
+        "title": "CheckFormula",
+        "type": "object"
+      },
       "CheckRun": {
         "description": "One run of a check as its save graded it: its `id`, its `key` as\nthe plan gives it, its `state`, null for a run its steps graded, the\nnumbers its steps reported, exactly, and the outcomes, each a word\nwith its colour.",
         "properties": {
@@ -993,6 +1126,72 @@
           "pipes"
         ],
         "title": "Checked",
+        "type": "object"
+      },
+      "CheckedFormula": {
+        "description": "A line checked: the tree it is read as, none when it cannot be read;\nits problems, in the order of the text; what it gives, none when it\ncannot be read; the line in words; the names it reads, as written; and\nwhat each value or column of its place gives, this one's among them.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinds": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Kind"
+            },
+            "title": "Kinds",
+            "type": "object"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/FormulaProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "tree": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tree"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "tree",
+          "problems",
+          "kind",
+          "words",
+          "names",
+          "kinds"
+        ],
+        "title": "CheckedFormula",
         "type": "object"
       },
       "Clarification": {
@@ -1856,6 +2055,32 @@
         "title": "EntrantRef",
         "type": "object"
       },
+      "EntryDefaults": {
+        "description": "What a contest's ways in are where its settings say nothing: `ways`,\nthe ones a contest naming none has, as values; and `approval`, how each\nkind of way approves who comes in by it when the way does not say.",
+        "properties": {
+          "approval": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Approval"
+            },
+            "title": "Approval",
+            "type": "object"
+          },
+          "ways": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Ways",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ways",
+          "approval"
+        ],
+        "title": "EntryDefaults",
+        "type": "object"
+      },
       "EntryKind": {
         "enum": [
           "file",
@@ -1863,6 +2088,63 @@
         ],
         "title": "EntryKind",
         "type": "string"
+      },
+      "EntryMay": {
+        "description": "Whether the person may rename their entrant, invite someone into it,\nleave it, and move to another by accepting its invite: none for each\nthey may, and otherwise the sentence the change would refuse with\nbefore it looks at what it is given (`refusals`).",
+        "properties": {
+          "invite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite"
+          },
+          "leave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          },
+          "rename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rename"
+          }
+        },
+        "required": [
+          "rename",
+          "invite",
+          "leave",
+          "move"
+        ],
+        "title": "EntryMay",
+        "type": "object"
       },
       "ExtensionRequest": {
         "description": "How long, in seconds, the extension moves the due and the close of\neach of the contest's `tasks`, by name, or of every task when it names\nnone, in place of any extension there was.",
@@ -1970,7 +2252,7 @@
         "type": "object"
       },
       "FeedEntry": {
-        "description": "One grading among a task's or a contest's: the grading as an\norganiser reads it, its task by name, null for a task the platform has\nno name for, its `label`, the letter of its place in the contest's\n`tasks`, null once the contest no longer lists it or its settings do\nnot read, and `by`, whose submission it is: the `entrant` by its id and\n`entrant_name`, the name it is shown under, and the member who\nsubmitted it by `user_id` and `username`, both null when a reconcile\nfound it at the forge, the username null when the forge did not say.\n`may_manage` says whether the caller manages its task, so may cancel\nor retry it.",
+        "description": "One grading among a task's or a contest's: the grading as an\norganiser reads it, its task by name, null for a task the platform has\nno name for, its `label`, the letter of its place in the contest's\n`tasks`, null once the contest no longer lists it or its settings do\nnot read, and `by`, whose submission it is: the `entrant` by its id and\n`entrant_name`, the name it is shown under, and the member who\nsubmitted it by `user_id` and `username`, both null when a reconcile\nfound it at the forge, the username null when the forge did not say.\n`may_manage` says whether the caller manages its task, so may rejudge\nit, and `may` whether they may retry the grading, score it again and\ncancel it: null for each they may, and otherwise the sentence the\naction would be refused with.",
         "properties": {
           "by": {
             "$ref": "#/components/schemas/Submitter"
@@ -1988,6 +2270,9 @@
               }
             ],
             "title": "Label"
+          },
+          "may": {
+            "$ref": "#/components/schemas/GradingMay"
           },
           "may_manage": {
             "title": "May Manage",
@@ -2010,7 +2295,8 @@
           "task",
           "label",
           "by",
-          "may_manage"
+          "may_manage",
+          "may"
         ],
         "title": "FeedEntry",
         "type": "object"
@@ -2198,6 +2484,53 @@
           "url"
         ],
         "title": "ForgeUrl",
+        "type": "object"
+      },
+      "Formula": {
+        "description": "A task's stored value as a page shows it: its line, and what it gives.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "kind"
+        ],
+        "title": "Formula",
+        "type": "object"
+      },
+      "FormulaProblem": {
+        "description": "One problem with a line, at the text from `at[0]` up to `at[1]`.",
+        "properties": {
+          "at": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "At",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "text"
+        ],
+        "title": "FormulaProblem",
         "type": "object"
       },
       "Grading": {
@@ -2394,6 +2727,51 @@
           "scored"
         ],
         "title": "Grading",
+        "type": "object"
+      },
+      "GradingMay": {
+        "description": "Whether the reader may retry a grading, score it again and cancel\nit: none for each they may, and otherwise the sentence the action would\nrefuse with (`controls`).",
+        "properties": {
+          "cancel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel"
+          },
+          "retry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry"
+          },
+          "score_again": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Again"
+          }
+        },
+        "required": [
+          "retry",
+          "score_again",
+          "cancel"
+        ],
+        "title": "GradingMay",
         "type": "object"
       },
       "GradingStatus": {
@@ -3095,6 +3473,27 @@
         "title": "InvitedIn",
         "type": "object"
       },
+      "Kind": {
+        "description": "What an input of a block takes, or what a form gives: a number;\ntext; a group's runs; one run of them; a task's results; one\nsubmission's results; a number or text; a number or a submission's\nresults (`either`); `best_each`'s value by name and its directions;\nor what a fold's `weights`, `missing` and an `exec` block's program\nand language are written as.",
+        "enum": [
+          "number",
+          "text",
+          "runs",
+          "run",
+          "results",
+          "submission",
+          "number_or_text",
+          "either",
+          "name",
+          "directions",
+          "weights",
+          "missing",
+          "path",
+          "language"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
       "Language": {
         "description": "A language a program may be written in: its `id` and the `name` shown.",
         "properties": {
@@ -3356,6 +3755,55 @@
           "unread"
         ],
         "title": "LeaderboardDiff",
+        "type": "object"
+      },
+      "LeaderboardPlace": {
+        "description": "A leaderboard's column's place: the leaderboard's key and the\ncolumn's name; every leaderboard's columns' trees, by key and name; the\ncontest's tasks, by id; and, when known, each task's values' trees in\nthe publication the contest resolves it against, by name.",
+        "properties": {
+          "board": {
+            "title": "Board",
+            "type": "string"
+          },
+          "column": {
+            "title": "Column",
+            "type": "string"
+          },
+          "leaderboards": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Leaderboards",
+            "type": "object"
+          },
+          "task_values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Values"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "board",
+          "column"
+        ],
+        "title": "LeaderboardPlace",
         "type": "object"
       },
       "LeaderboardRow": {
@@ -3790,6 +4238,25 @@
         "title": "Message",
         "type": "object"
       },
+      "Missing": {
+        "description": "A part of a task that keeps it from being ready: `statement`, or the\ntop key of `task.yaml` its save is refused at, `task` for the file as a\nwhole, with what it lacks: the first problem there.",
+        "properties": {
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "text"
+        ],
+        "title": "Missing",
+        "type": "object"
+      },
       "MoveRequest": {
         "description": "The entrant of the same contest to move the member to, by its id.",
         "properties": {
@@ -3806,7 +4273,7 @@
         "type": "object"
       },
       "MyEntry": {
-        "description": "The caller's registration panel: their entrant, if any, their own\ninvites into the contest's entrants, whether the registration window is\nopen, whether they can register and, when they cannot, why; whether to\nask them for a code, true only when a code would let them in; and the\ncontest's sizes, the most and the fewest people in an entrant, and when\nan entrant's roster locks, at the `start` or at its `first_submission`.",
+        "description": "The caller's registration panel: their entrant, if any, their own\ninvites into the contest's entrants, whether the registration window is\nopen, whether they can register and, when they cannot, why; whether to\nask them for a code, true only when a code would let them in; and the\ncontest's sizes, the most and the fewest people in an entrant, and when\nan entrant's roster locks, at the `start` or at its `first_submission`.\n`may` says whether the caller may rename their entrant, invite someone\ninto it, leave it, and move to another by accepting its invite: null\nfor each they may, and otherwise the sentence the change would be\nrefused with before it looks at what it is given. `leaving_deletes`\nsays whether their leaving would delete the entrant, nobody being left\nin it and nothing submitted.",
         "properties": {
           "asks_code": {
             "title": "Asks Code",
@@ -3837,8 +4304,15 @@
             "title": "Invitations",
             "type": "array"
           },
+          "leaving_deletes": {
+            "title": "Leaving Deletes",
+            "type": "boolean"
+          },
           "locks": {
             "$ref": "#/components/schemas/Locks"
+          },
+          "may": {
+            "$ref": "#/components/schemas/EntryMay"
           },
           "most": {
             "title": "Most",
@@ -3868,7 +4342,9 @@
           "refused",
           "most",
           "fewest",
-          "locks"
+          "locks",
+          "may",
+          "leaving_deletes"
         ],
         "title": "MyEntry",
         "type": "object"
@@ -6157,6 +6633,34 @@
         "title": "Role",
         "type": "string"
       },
+      "RoleAbilities": {
+        "description": "What a role lets its holder do at a kind of place: everything the\nrole `below` it does, null for the lowest, and each thing it `adds`, a\nsentence a person reads.",
+        "properties": {
+          "adds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Adds",
+            "type": "array"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "below",
+          "adds"
+        ],
+        "title": "RoleAbilities",
+        "type": "object"
+      },
       "RollbackFile": {
         "description": "Write a contest's file as it was at `version` back as a new change,\n`token` being the one of the file as it is now, and `confirm` and\n`asked` doing what they do for a write.",
         "properties": {
@@ -6808,13 +7312,33 @@
         "type": "object"
       },
       "Settings": {
-        "description": "A contest's settings as their form reads them: `contest.yaml`'s data\nas plain values, its leaderboards and their columns as lists of named\nentries, with the token a save presents back. When the file does not read as\nsettings, `values` is null and `unreadable` says why; a file not there\nyet has empty values and no token. `machines` are the choices of where\nthe contest's gradings run, as the form offers them, and `pool` the one\nit grades on now.",
+        "description": "A contest's settings as their form reads them: `contest.yaml`'s data\nas plain values, its leaderboards and their columns as lists of named\nentries, with the token a save presents back. When the file does not read as\nsettings, `values` is null and `unreadable` says why; a file not there\nyet has empty values and no token. `machines` are the choices of where\nthe contest's gradings run, as the form offers them, and `pool` the one\nit grades on now. `formulas` are each leaderboard column's line, by the\nleaderboard's key and the column's name. `opening` is what still keeps\na draft contest from opening, each as the save that opens it would be\nrefused, with the task it is about and the part of it to mend, empty\nonce it is open; and `defaults` what a contest's ways in are where its\nsettings say nothing: the ways of a contest naming none, and how each\nkind of way approves when it does not say.",
         "properties": {
+          "defaults": {
+            "$ref": "#/components/schemas/EntryDefaults"
+          },
+          "formulas": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Formulas",
+            "type": "object"
+          },
           "machines": {
             "items": {
               "$ref": "#/components/schemas/Option"
             },
             "title": "Machines",
+            "type": "array"
+          },
+          "opening": {
+            "items": {
+              "$ref": "#/components/schemas/Blocker"
+            },
+            "title": "Opening",
             "type": "array"
           },
           "pool": {
@@ -6873,7 +7397,10 @@
           "token",
           "version",
           "machines",
-          "pool"
+          "pool",
+          "formulas",
+          "opening",
+          "defaults"
         ],
         "title": "Settings",
         "type": "object"
@@ -7655,6 +8182,13 @@
           "may": {
             "$ref": "#/components/schemas/PlaceMay"
           },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/Missing"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "pictures": {
             "$ref": "#/components/schemas/Pictures"
           },
@@ -7683,6 +8217,7 @@
           "results",
           "may",
           "toolchains",
+          "missing",
           "pictures"
         ],
         "title": "TaskDetail",
@@ -7876,6 +8411,51 @@
         "title": "TaskPage",
         "type": "object"
       },
+      "TaskPlace": {
+        "description": "A task's value's place: its name; the task's other values' trees, by\nname; its groups besides `all`; each column of a run a formula may\nread and what it gives; and each input set for each run with the\nvalues its runs take, which `weights` name.",
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "enum": [
+                "number",
+                "text"
+              ],
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "object"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "keys": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Keys",
+            "type": "object"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": true,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "TaskPlace",
+        "type": "object"
+      },
       "TaskRelease": {
         "description": "Whether the task is released, visible and open to one person now, and\nwhen it is not open, the first reason why.",
         "properties": {
@@ -7912,8 +8492,15 @@
         "type": "object"
       },
       "TaskRequest": {
-        "description": "The task request at the head, which forge builds the task's\nForgejo files and `task.yaml` from, with the token a save carries back\nand the version it was read at.",
+        "description": "The task request at the head, which forge builds the task's\nForgejo files and `task.yaml` from, with the token a save carries back\nand the version it was read at, and each of its values as a page shows\nit, by name: its line and what it gives.",
         "properties": {
+          "formulas": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Formula"
+            },
+            "title": "Formulas",
+            "type": "object"
+          },
           "request": {
             "additionalProperties": true,
             "title": "Request",
@@ -7931,7 +8518,8 @@
         "required": [
           "request",
           "token",
-          "version"
+          "version",
+          "formulas"
         ],
         "title": "TaskRequest",
         "type": "object"
@@ -7962,11 +8550,22 @@
         "type": "object"
       },
       "TaskStanding": {
-        "description": "One task of a contest as its organisers work from it: the task by\nname, its letter by its place in the contest's `tasks`, where its files\nstand as `GET <task>` gives it, and its timeline from its entry, each\ntime at its default where the entry gives none: `release_at`, `due`,\nnull on a task with no due, and `closes`.\n\n`withdrawn` says the task is withdrawn from the contest: it keeps its\nplace and its letter, entrants do not see it and no leaderboard counts\nit, until it is put back. `submissions` is how many submissions it has,\nany entrant's, and `take_out` what taking it out of the contest would\ndo, for the dialog that asks first: `remove`, while it has none, which\ndeletes it, or `withdraw`, once it has; null while it is withdrawn,\nwhen it can only be put back.",
+        "description": "One task of a contest as its organisers work from it: the task by\nname, its letter by its place in the contest's `tasks`, where its files\nstand as `GET <task>` gives it, and its timeline from its entry, each\ntime at its default where the entry gives none: `release_at`, `due`,\nnull on a task with no due, and `closes`.\n\n`withdrawn` says the task is withdrawn from the contest: it keeps its\nplace and its letter, entrants do not see it and no leaderboard counts\nit, until it is put back. `submissions` is how many submissions it has,\nany entrant's, and `take_out` what taking it out of the contest would\ndo, for the dialog that asks first: `remove`, while it has none, which\ndeletes it, or `withdraw`, once it has; null while it is withdrawn,\nwhen it can only be put back. `marks` is how many of its submissions\nan entrant may mark, its entry's or the default, null while no\nleaderboard reads the ones marked.",
         "properties": {
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "marks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks"
           },
           "state": {
             "$ref": "#/components/schemas/TaskState"
@@ -8003,13 +8602,14 @@
           "timeline",
           "withdrawn",
           "submissions",
-          "take_out"
+          "take_out",
+          "marks"
         ],
         "title": "TaskStanding",
         "type": "object"
       },
       "TaskState": {
-        "description": "Where a task's files stand: the version at their head, the latest\npublication or none, and whether the head is a draft, a state no\npublication froze. A draft carries the errors that keep it from\npublishing; a draft with none was held back, or has not been saved since\nit was made. `statement_written` says whether the latest publication\nholds a statement, there, not blank and not the starter's placeholder,\nfalse when nothing is published, and `head_statement_written` the same\nof the head. `results` says where the task's results stand, and `may`\nwhat the caller may do at the task.",
+        "description": "Where a task's files stand: the version at their head, the latest\npublication or none, and whether the head is a draft, a state no\npublication froze. A draft carries the errors that keep it from\npublishing; a draft with none was held back, or has not been saved since\nit was made. `statement_written` says whether the latest publication\nholds a statement, there, not blank and not the starter's placeholder,\nfalse when nothing is published, and `head_statement_written` the same\nof the head. `results` says where the task's results stand, `may`\nwhat the caller may do at the task, and `missing` what the task still\nneeds before it is ready: its statement, `statement`, then each part\nof `task.yaml` its save is refused at, by its top key, with the first\nproblem there, the parts in the save's order.",
         "properties": {
           "draft": {
             "title": "Draft",
@@ -8043,6 +8643,13 @@
           "may": {
             "$ref": "#/components/schemas/PlaceMay"
           },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/Missing"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "results": {
             "$ref": "#/components/schemas/Results"
           },
@@ -8067,7 +8674,8 @@
           "head_statement_written",
           "results",
           "may",
-          "toolchains"
+          "toolchains",
+          "missing"
         ],
         "title": "TaskState",
         "type": "object"
@@ -8919,7 +9527,7 @@
         "type": "object"
       },
       "WriteFile": {
-        "description": "One file written, `token` being the one it was read with or null for\na new file. For a task this is a save, and `confirm`, `asked` and\n`keep_as_draft` do what they do for one.",
+        "description": "One file of a contest written, `token` being the one it was read with\nor null for a new file, and `confirm` and `asked` answering the question\na running contest asks first.",
         "properties": {
           "asked": {
             "anyOf": [
@@ -8949,11 +9557,6 @@
             ],
             "title": "Encoding",
             "type": "string"
-          },
-          "keep_as_draft": {
-            "default": false,
-            "title": "Keep As Draft",
-            "type": "boolean"
           },
           "message": {
             "anyOf": [
@@ -9026,91 +9629,6 @@
           "token"
         ],
         "title": "WriteSettings",
-        "type": "object"
-      },
-      "WriteTaskFile": {
-        "description": "One file of a task written, as a save: typed content or an upload\nmade for this path, `token` being the one it was read with or null for\na new file, and `confirm`, `asked` and `keep_as_draft` doing what they\ndo for a save.",
-        "properties": {
-          "asked": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asked"
-          },
-          "confirm": {
-            "default": false,
-            "title": "Confirm",
-            "type": "boolean"
-          },
-          "content": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content"
-          },
-          "encoding": {
-            "default": "utf-8",
-            "enum": [
-              "utf-8",
-              "base64"
-            ],
-            "title": "Encoding",
-            "type": "string"
-          },
-          "keep_as_draft": {
-            "default": false,
-            "title": "Keep As Draft",
-            "type": "boolean"
-          },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
-          },
-          "token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Token"
-          },
-          "upload": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Upload"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "WriteTaskFile",
         "type": "object"
       },
       "Written": {
@@ -9502,6 +10020,48 @@
         "summary": "An event the forge pushes for an org",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v1/formulas/check": {
+      "post": {
+        "description": "The line read into the tree a save would store and checked by the\ncheck a save runs, among the values or columns `body` carries.",
+        "operationId": "checkFormula",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckFormula"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckedFormula"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Check a formula's line",
+        "tags": [
+          "formulas"
         ]
       }
     },
@@ -10061,7 +10621,7 @@
     },
     "/api/v1/orgs/{org}/contests": {
       "get": {
-        "description": "The contests the forge lets the caller read, by name, each with its\nstate and dates and what the caller may do there.",
+        "description": "The contests the caller holds a role in or above, by name, each with\nits state and dates and what the caller may do there.",
         "operationId": "listContests",
         "parameters": [
           {
@@ -13073,7 +13633,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/organise/tasks": {
       "get": {
-        "description": "Every task the contest's `tasks` lists, in that order, each with its\nletter, its latest publication, whether a draft sits on it and the\ndraft's errors, and its timeline. A task the contest does not list is\nnot here. Settings that do not read are `invalid_definition`, naming\n`contest.yaml`, with every one of its `errors` at its path.",
+        "description": "Every task the contest's `tasks` lists that the caller holds a role\nat or above, in that order, each with its\nletter, its latest publication, whether a draft sits on it and the\ndraft's errors, and its timeline. A task the contest does not list is\nnot here. Settings that do not read are `invalid_definition`, naming\n`contest.yaml`, with every one of its `errors` at its path.",
         "operationId": "listTaskStandings",
         "parameters": [
           {
@@ -13590,7 +14150,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks": {
       "get": {
-        "description": "The tasks the forge lets the caller read, by name, each with whether\nthey manage it.",
+        "description": "The tasks the caller holds a role at or above, by name, each with\nwhether they manage it.",
         "operationId": "listTasks",
         "parameters": [
           {
@@ -14201,95 +14761,6 @@
           }
         },
         "summary": "One file at a version",
-        "tags": [
-          "files"
-        ]
-      },
-      "put": {
-        "description": "A save of the task. A file named by its `upload` is one the\ncaller uploaded for this path: one that is not theirs for it is\n`invalid_inputs`, and one whose bytes have not arrived\n`upload_not_ready`.",
-        "operationId": "writeTaskFile",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "task",
-            "required": true,
-            "schema": {
-              "title": "Task",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WriteTaskFile"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Published"
-                    },
-                    {
-                      "$ref": "#/components/schemas/Draft"
-                    },
-                    {
-                      "$ref": "#/components/schemas/Preparing"
-                    }
-                  ],
-                  "title": "Response Writetaskfile"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Write one file",
         "tags": [
           "files"
         ]
@@ -19390,6 +19861,38 @@
         "summary": "A released task's statement",
         "tags": [
           "public"
+        ]
+      }
+    },
+    "/api/v1/roles/abilities": {
+      "get": {
+        "description": "Each role at an org, a contest and a task, the lowest first: the role\nbelow it, whose abilities it has too, and what it adds.",
+        "operationId": "getRoleAbilities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Abilities"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "What each role lets its holder do at each kind of place",
+        "tags": [
+          "roles"
         ]
       }
     },

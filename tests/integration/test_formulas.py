@@ -1,0 +1,168 @@
+"""A formula's line checked as it is written, for anyone signed in: a task's
+value's or a leaderboard's column's, among the others as the page holds
+them, answered with the tree a save would store, each problem at the span
+of the text it is about, what it gives, the line in words, the names it
+reads and what each value or column of its place gives. A body whose
+place does not match what it carries is refused. A stored formula reads
+back with forge's text: a task's values with the task's request, a
+contest's columns with its settings.
+"""
+
+from typing import Any
+
+import httpx
+from forge.testing import FakeForge
+
+from tests.integration.conftest import CONTEST, ORIGIN, TASK, prepared, read, sign_in_as
+
+CHECK = "/api/v1/formulas/check"
+TASK_PLACE: dict[str, Any] = {
+    "value": "total",
+    "values": {"half": {"block": "div", "of": [1, 2]}},
+    "groups": ["sample"],
+    "columns": {"passed": "number", "verdict": "text"},
+    "keys": {"input": ["tests/1.in"], "seed": [1, 2]},
+}
+BOARD_PLACE: dict[str, Any] = {
+    "board": "main",
+    "column": "total",
+    "leaderboards": {"main": {"rank": 1}, "old": {"points": 1}},
+    "tasks": ["sum", "two-sum"],
+}
+
+
+async def _check(client: httpx.AsyncClient, body: dict[str, Any]) -> httpx.Response:
+    return await client.post(CHECK, json=body, headers=ORIGIN)
+
+
+async def test_a_values_line_is_checked_among_the_tasks_values(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    await sign_in_as(client, acme, 8)
+
+    checked = await _check(client, {"text": "half + 1.5", "where": "task", "task": TASK_PLACE})
+
+    assert checked.status_code == 200, checked.text
+    assert checked.json() == {
+        "tree": {"block": "add", "of": [{"value": "half"}, 1.5]},
+        "problems": [],
+        "kind": "number",
+        "words": checked.json()["words"],
+        "names": ["half"],
+        "kinds": {"half": "number", "total": "number"},
+    }
+    assert checked.json()["words"]
+
+
+async def test_a_problem_is_at_the_span_of_the_text_it_is_about(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    await sign_in_as(client, acme, 8)
+
+    unknown = await _check(client, {"text": "half + nope", "where": "task", "task": TASK_PLACE})
+    unread = await _check(client, {"text": "half +", "where": "task", "task": TASK_PLACE})
+
+    assert [problem["at"] for problem in unknown.json()["problems"]] == [[7, 11]]
+    assert unknown.json()["problems"][0]["text"]
+    assert unread.json()["tree"] is None
+    assert unread.json()["kind"] is None
+    assert [problem["at"] for problem in unread.json()["problems"]] == [[6, 6]]
+
+
+async def test_a_weights_text_keys_match_the_runs_after_the_trip_through_json(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    await sign_in_as(client, acme, 8)
+    text = 'count(all, weights: {input: {"tests/1.in": 3}})'
+
+    checked = await _check(client, {"text": text, "where": "task", "task": TASK_PLACE})
+
+    assert checked.json()["problems"] == []
+    assert checked.json()["tree"]["weights"] == {"input": {"tests/1.in": 3}}
+
+
+async def test_a_columns_line_is_checked_among_the_contests_leaderboards(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    await sign_in_as(client, acme, 8)
+    place = {**BOARD_PLACE, "task_values": {"sum": {"score": 1}}}
+
+    checked = await _check(
+        client,
+        {"text": "latest(sum).score + old.points", "where": "leaderboard", "leaderboard": place},
+    )
+    missing = await _check(
+        client,
+        {"text": "latest(sum).nope", "where": "leaderboard", "leaderboard": place},
+    )
+
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["problems"] == []
+    assert checked.json()["tree"] == {
+        "block": "add",
+        "of": [
+            {"value": [{"block": "latest", "from": {"results": "sum"}}, "score"]},
+            {"column": ["old", "points"]},
+        ],
+    }
+    assert checked.json()["names"] == ["sum", "old.points"]
+    assert checked.json()["kinds"]["total"] == "number"
+    assert [problem["at"] for problem in missing.json()["problems"]] == [[12, 16]]
+
+
+async def test_a_body_whose_place_does_not_match_what_it_carries_is_refused(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    await sign_in_as(client, acme, 8)
+
+    bodies: list[dict[str, Any]] = [
+        {"text": "1", "where": "task"},
+        {"text": "1", "where": "leaderboard", "task": TASK_PLACE},
+        {"text": "1", "where": "task", "task": TASK_PLACE, "leaderboard": BOARD_PLACE},
+    ]
+
+    for body in bodies:
+        assert (await _check(client, body)).status_code == 422
+
+
+async def test_checking_a_line_needs_a_session(client: httpx.AsyncClient, acme: FakeForge) -> None:
+    client.cookies.clear()
+
+    refused = await _check(client, {"text": "1", "where": "task", "task": TASK_PLACE})
+
+    assert refused.status_code == 401
+
+
+async def test_a_tasks_stored_values_read_back_with_forges_text(
+    client: httpx.AsyncClient, sum_task: FakeForge
+) -> None:
+    read_back = await read(client, f"{TASK}/request")
+
+    formulas = read_back["formulas"]
+
+    assert set(formulas) == set(read_back["request"]["scoring"]["values"])
+    assert formulas["score"]["kind"] == "number"
+    assert formulas["score"]["text"]
+
+
+async def test_a_contests_columns_read_back_with_forges_text(
+    client: httpx.AsyncClient, sum_task: FakeForge
+) -> None:
+    read_back = await read(client, f"{CONTEST}/settings")
+    values = read_back["values"]
+    values["leaderboards"] = [
+        {"key": "main", "columns": [{"name": "total", "formula": {"block": "add", "of": [1, 2]}}]}
+    ]
+    written = await prepared(
+        client,
+        await client.put(
+            f"{CONTEST}/settings",
+            json={"values": values, "token": read_back["token"]},
+            headers=ORIGIN,
+        ),
+    )
+    assert written.status_code == 200, written.text
+
+    after = await read(client, f"{CONTEST}/settings")
+
+    assert after["formulas"] == {"main": {"total": "1 + 2"}}
