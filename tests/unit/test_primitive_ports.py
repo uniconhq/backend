@@ -1,7 +1,5 @@
 """A primitive as the palette lists it: a limit raised from the sum or the
-largest of a number over a programs port, and that port with the inputs
-each program takes and the outputs given of each, a number output with
-which way is better and its bounds, and an outcome with each word's colour.
+largest of a number over a programs port, and that port's inputs and outputs.
 """
 
 from forge.api.workflows import Primitive as ForgePrimitive
@@ -97,9 +95,7 @@ def test_a_programs_port_and_its_limits_are_listed_whole() -> None:
         "wall_time_limit",
     ]
     assert programs["outputs"]["score"]["type"] == "number"
-    # Each program's inputs say what a wire into them may carry.
     assert programs["inputs"]["program"]["accepts"] == ["file", "folder"]
-    # It takes several wires, one item each.
     assert programs["inputs"]["program"]["many"] is True
     assert programs["inputs"]["language"]["many"] is False
     assert programs["inputs"]["language"]["accepts"] == ["enum"]
@@ -109,5 +105,4 @@ def test_a_programs_port_and_its_limits_are_listed_whole() -> None:
         programs["outputs"]["score"]["at_least"],
         programs["outputs"]["score"]["at_most"],
     ) == ("higher", "0", "1")
-    # An outcome lists each word with its colour.
     assert listed["outputs"]["outcome"]["outcomes"] == {"finished": "green", "unfinished": "amber"}

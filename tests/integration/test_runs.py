@@ -1,10 +1,7 @@
 """A grading's run, read once it ended, leaves the result its contestant
-then reads, with its runs and the values its scoring shows, each run with
-only the fields its entry in `show` names, the organisers read whole, the
-task's form then saying it has a graded submission. A source that does not
-compile ends every run `compile_error` with nothing run, `compiled` 0, and
-the organisers read its compile log. A run that failed on the platform's
-side is delayed to its contestant and a system error to the organisers.
+then reads, each run with only the fields its entry in `show` names. A run that
+failed on the platform's side is delayed to its contestant and a system error
+to the organisers.
 """
 
 from typing import Any
@@ -113,7 +110,7 @@ async def test_a_run_reported_leaves_the_result_the_contestant_reads(
 async def test_a_run_shows_only_the_fields_its_entry_names(
     client: httpx.AsyncClient, entered: FakeForge
 ) -> None:
-    # #566: an entry names its fields, so the starter's shows each run's
+    # An entry names its fields, so the starter's shows each run's
     # verdict and score and none of the other numbers its workflow gives,
     # and `compiled` only once `outputs` lists it.
     grading = await _submitted(client, entered)

@@ -1,9 +1,6 @@
 """A formula's line to check, at a task's value or a leaderboard's column,
-with the others of its place as the page holds them, and the answer: the
-tree a save would store, each problem at the span of the text it is
-about, what the line gives, the line in words, the names it reads and
-what each value or column of its place gives. Trees go in and out as a
-request holds them: a number that is not whole as a JSON number.
+and the answer. Trees go in and out as a request holds them: a number that
+is not whole as a JSON number.
 """
 
 from typing import Literal, Self
@@ -15,10 +12,9 @@ from unicon.schemas.exact import Tree
 
 
 class TaskPlace(BaseModel):
-    """A task's value's place: its name; the task's other values' trees, by
-    name; its groups besides `all`; each column of a run a formula may
-    read and what it gives; and each input set for each run with the
-    values its runs take, which `weights` name."""
+    """A task's value's place: `groups` besides `all`, and in `keys` each
+    input set for each run with the values its runs take, which `weights`
+    name."""
 
     value: str
     values: dict[str, Tree] = Field(default_factory=dict)
@@ -28,10 +24,9 @@ class TaskPlace(BaseModel):
 
 
 class LeaderboardPlace(BaseModel):
-    """A leaderboard's column's place: the leaderboard's key and the
-    column's name; every leaderboard's columns' trees, by key and name; the
-    contest's tasks, by id; and, when known, each task's values' trees in
-    the publication the contest resolves it against, by name."""
+    """A leaderboard's column's place: the contest's tasks, by id; and, when
+    known, each task's values' trees in the publication the contest resolves
+    it against, by name."""
 
     board: str
     column: str
@@ -65,10 +60,9 @@ class FormulaProblem(BaseModel):
 
 
 class CheckedFormula(BaseModel):
-    """A line checked: the tree it is read as, none when it cannot be read;
-    its problems, in the order of the text; what it gives, none when it
-    cannot be read; the line in words; the names it reads, as written; and
-    what each value or column of its place gives, this one's among them."""
+    """A line checked: `tree` and `kind` are none when it cannot be read; its
+    problems come in the order of the text; and `kinds` says what each
+    value or column of its place gives, this one's among them."""
 
     tree: Tree | None
     problems: list[FormulaProblem]

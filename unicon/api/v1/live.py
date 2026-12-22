@@ -1,21 +1,14 @@
-"""One Server-Sent Events stream per open tab of a signed-in session, carrying the nudges
-forge says the session may hear and nothing else: each is an event named
-by its kind, `grading`, `announcement`, `clarification`, `results` (a
-task whose results staff released or took back, by the task's id),
-`checks` (a save whose checks ended, by the publication's id) or
-`resync`, whose data is one id. A page that hears one asks for the thing again through the
-ordinary routes, which check the caller as for any other request, so a
-stream left open in a tab is never a second way to read anything.
+"""One Server-Sent Events stream per open tab of a signed-in session,
+carrying the nudges forge says the session may hear. A page that hears one
+asks for the thing again through the ordinary routes, so a stream left open
+in a tab is never a second way to read anything.
 
-The stream writes a comment every fifteen seconds when there is nothing to
-say, which keeps proxies from closing it and tells the server a browser has
-gone. The route waits for forge to have checked the session and
-subscribed before it answers, so a refusal is an ordinary error answer and
-never a 200 that ends at once. It ends when the session does, or when the
-same session opens more streams than forge keeps; the browser reconnects
-after `retry`, and a page polls while it cannot. The proxy must not buffer it, which the
-`X-Accel-Buffering` header asks of nginx on top of the proxy's own block
-for this path.
+The comment written when there is nothing to say keeps proxies from closing
+the stream and tells the server a browser has gone. The route waits for
+forge to have checked the session and subscribed before it answers, so a
+refusal is an ordinary error answer and never a 200 that ends at once.
+`X-Accel-Buffering` asks nginx not to buffer it, on top of the proxy's own
+block for this path.
 """
 
 from collections.abc import AsyncIterator

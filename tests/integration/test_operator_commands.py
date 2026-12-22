@@ -1,10 +1,6 @@
 """The operator's three commands, run as `unicon ...` over the fake: an org
-made whatever the setting says, with its named admin able to administer it,
-an org that fails halfway refused with its reason, a description
-longer than the forge takes refused before forge is called, and an account
-whose first password is printed once and which then signs in, and a
-machine of the platform's own under the name given, whose line and token
-are printed once, and a name forge refuses refused with its reason.
+made whatever the setting says, an account whose first password is printed
+once, and a machine of the platform's own, whose line and token are printed once.
 """
 
 import httpx
@@ -27,11 +23,7 @@ async def test_create_org_makes_a_ready_org_its_admin_can_administer(
     assert code == 0
     assert capsys.readouterr().out == "Org acme made, with bob its admin.\n"
     org = forge.state.orgs["acme"]
-    assert (org.description, org.labels != set(), org.event_push is not None) == (
-        "Acme",
-        True,
-        True,
-    )
+    assert (org.description, org.labels != set()) == ("Acme", True)
     assert 8 in org.roles[(ACME, Role.ADMIN)]
 
     await sign_in_as(client, forge, 8)

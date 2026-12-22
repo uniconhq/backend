@@ -1,8 +1,5 @@
-"""A formula's line checked as it is written, for anyone signed in: a
-task's value's or a leaderboard's column's, among the others of its place
-as the page holds them. Nothing is read or written; the answer is what a
-save of that line would meet, each problem at the span of the text it is
-about.
+"""A formula's line checked as it is written, for anyone signed in. Nothing
+is read or written; the answer is what a save of that line would meet.
 """
 
 from fastapi import APIRouter
@@ -16,8 +13,8 @@ router = APIRouter(tags=["formulas"])
 
 @router.post("/formulas/check", operation_id="checkFormula", summary="Check a formula's line")
 async def check_formula(session: CurrentSession, body: CheckFormula) -> CheckedFormula:
-    """The line read into the tree a save would store and checked by the
-    check a save runs, among the values or columns `body` carries."""
+    """Checked among the values or columns `body` carries, each problem at
+    the span of the text it is about."""
     if body.task is not None:
         task = body.task
         found = formulas.check_value_formula(

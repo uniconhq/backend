@@ -1,10 +1,6 @@
-"""What a regrade of many changed, over HTTP (#448). A rejudge answers with
-the regrade it is kept as; the contest's regrades read each task's latest
-one summed up by what it did to each submission, the feed read by it gives
-its gradings each with the earlier and new attempt side by side, narrowed
-to one change, and a manager dismisses it from the contest's page. A
-regrade is read by each value it changed, as a save that changes how the
-task grades shows once its runs end otherwise.
+"""What a regrade of many changed, over HTTP: the contest's regrades read each
+task's latest one summed up by what it did to each submission, and the feed
+read by it gives its gradings each with the earlier and new attempt.
 """
 
 import uuid
@@ -66,7 +62,7 @@ async def test_a_rejudge_is_summed_up_and_its_gradings_read_with_what_it_changed
     await sign_in_as(client, entered, 7)
 
     rejudged = await client.post(f"{TASK}/rejudge", headers=ORIGIN)
-    # #625: the new attempt reuses nothing, so it runs every step.
+    # The new attempt reuses nothing, so it runs every step.
     await run_pipelines(client)
     summed = await client.get(REGRADES)
     regrade = rejudged.json()["regrade"]

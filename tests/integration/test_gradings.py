@@ -1,18 +1,6 @@
 """An organiser's view of and controls over a task's gradings, over HTTP:
-the list, newest first with each one's reason, who submitted it and whether
-it is its submission's latest attempt, to an observer; cancelling a grading
-the sweep settled as a system error with a sentence its contestant then reads, and
-refusing one that is not, a sentence that is not one and an earlier
-attempt; retrying a finished one as a new attempt, which runs every step
-again (#625), and refusing one still being graded, an
-earlier attempt and a submission staff cancelled; a failed or cancelled
-later attempt leaving the submission at its last result, one with none
-read as delayed, and a contest that says otherwise refused; a rejudge
-queuing a new attempt of every submission's latest grading, and a save
-that changes how the task grades doing so once its check passes. A
-contestant is refused all four, a grading named under another task's prefix
-is no such grading, whatever the caller may do at either task, and the
-manager role itself is held to the guard's table.
+the list, cancel, retry and rejudge, and a failed later attempt leaving the
+submission at its last result.
 """
 
 import uuid
@@ -39,7 +27,7 @@ REASON = {"reason": "The checker crashed on this one; it is not counted."}
 
 
 async def _grading(client: httpx.AsyncClient, forge: FakeForge) -> str:
-    """carol's first submission of acme/spring/sum, queued; its grading's id."""
+    """carol's first submission, queued; its grading's id."""
     made = await upload(client, forge, SOURCE)
     submitted = await client.post(
         f"{TASK}/submissions",
@@ -141,9 +129,7 @@ async def test_a_manager_retries_a_stuck_grading_and_acts_only_on_the_latest_att
 
 
 async def _graded(client: httpx.AsyncClient, forge: FakeForge) -> str:
-    """carol's first submission of acme/spring/sum, its run finished with a
-    result; its grading's id.
-    """
+    """carol's first submission, its run finished with a result; its grading's id."""
     grading = await _grading(client, forge)
     await run_pipelines(client)
     return grading
@@ -152,7 +138,6 @@ async def _graded(client: httpx.AsyncClient, forge: FakeForge) -> str:
 async def _regrading(client: httpx.AsyncClient, forge: FakeForge, setup: Setup) -> str:
     """carol's first submission graded, and then graded again by ada's save
     of a shorter time limit, its second attempt not yet run; ada signed in.
-    Its id.
     """
     await _graded(client, forge)
     await sign_in_as(client, forge, 7)
@@ -165,8 +150,8 @@ async def _regrading(client: httpx.AsyncClient, forge: FakeForge, setup: Setup) 
 async def test_a_retry_of_a_graded_submission_runs_every_step_again(
     client: httpx.AsyncClient, entered: FakeForge
 ) -> None:
-    # #625: no grading reuses another's outputs, so the retry is queued
-    # and runs every step before it is done.
+    # No grading reuses another's outputs, so the retry is queued and runs
+    # every step before it is done.
     first = await _graded(client, entered)
     await sign_in_as(client, entered, 7)
 

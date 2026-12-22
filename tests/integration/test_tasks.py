@@ -1,12 +1,6 @@
 """Making a task in a contest makes it with its starter files before the
-request answers, and the contest lists it. A new task's head is a draft with
-nothing wrong and no publication; a task in a contest that is not there is
-not found. An observer of the contest reads its tasks in its order, each with
-its letter, where it stands and its timeline from its entry, a failed save's
-errors included, and settings that do not read are told with their errors;
-and an observer of a task reads the form of the workflow it names, or why
-there is none, and whether the task has a graded submission; and a
-refused publication lists each check that refused it.
+request answers. An observer of the contest reads its tasks in its order, and
+an observer of a task reads the form of the workflow it names.
 """
 
 from datetime import UTC, datetime

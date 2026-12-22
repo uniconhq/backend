@@ -1,13 +1,8 @@
 """A task's own files through the download door, as the proxy asks for them:
-`/-/downloads/<org>/<contest>/<task>/versions/<version>/<path>`, the version
-a read of the file named. The door opens, with where at the forge the file
-is read whole, the credential to present there and the name the download
-takes, for whoever holds a role reaching the task, observer or above, a
-typed file and an upload alike. Nobody else, an entrant included, gets a
-door, and every address that is not one is refused without saying why.
+`/-/downloads/<org>/<contest>/<task>/versions/<version>/<path>`. Nobody without
+a role reaching the task gets a door, and a bad address is refused without saying why.
 """
 
-import hashlib
 import re
 from urllib.parse import quote
 
@@ -18,7 +13,7 @@ from forge.api.types import Role, Scope
 from forge.api.uploads import Door
 from forge.testing import FakeForge, Setup
 
-from tests.integration.conftest import CONTEST, ORIGIN, SUM, TASK, read, sign_in_as
+from tests.integration.conftest import CONTEST, ORIGIN, SUM, TASK, read, sent_in_parts, sign_in_as
 
 DOOR = "/-/downloads/door"
 DOWNLOADS = "/-/downloads/acme/spring/sum/versions"
@@ -56,25 +51,10 @@ async def _upload(client: httpx.AsyncClient, forge: FakeForge) -> None:
     """DATA uploaded into the task at UPLOADED and saved, the way the
     organiser's browser does it.
     """
-    slot = await client.post(
-        f"{TASK}/organise/uploads",
-        json={"path": UPLOADED, "size": len(DATA), "sha256": hashlib.sha256(DATA).hexdigest()},
-        headers=ORIGIN,
-    )
-    assert slot.status_code == 201, slot.text
-    door = await client.get(
-        "/-/uploads/door",
-        headers={
-            "X-Original-URI": f"/-/uploads/{slot.json()['id']}",
-            "X-Upload-Length": str(len(DATA)),
-        },
-    )
-    forge.uploads.send(door.headers["X-Forge-Path"], door.headers["X-Forge-Authorization"], DATA)
-    completed = await client.post(f"{TASK}/uploads/{slot.json()['id']}/complete", headers=ORIGIN)
-    assert completed.status_code == 200, completed.text
+    upload = await sent_in_parts(client, forge, f"{TASK}/organise/part-uploads", UPLOADED, DATA)
     saved = await client.post(
         f"{TASK}/save",
-        json={"changes": [{"path": UPLOADED, "upload": slot.json()["id"], "token": None}]},
+        json={"changes": [{"path": UPLOADED, "upload": upload, "token": None}]},
         headers=ORIGIN,
     )
     assert saved.status_code == 200, saved.text

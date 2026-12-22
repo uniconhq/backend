@@ -1,21 +1,7 @@
 """Clarifications: a contestant's private questions and the organisers'
-answers.
-
-A contestant asks, lists their own questions and follows one up, under the
-contest's prefix; that needs a session and no role, and forge refuses
-anyone who is not an approved contestant of the contest with
-`not_approved`. A follow-up on an answered question opens it again.
-
-An organiser has the inbox, every question still open across the org, for
-anyone holding a role anywhere in it (`forbidden` otherwise); every question
-of one contest, answered ones included, which needs the observer role
-there; and, with the manager role at the contest, a reply, which leaves the
-question open, marking it answered, which closes it with or without a
-reply, taking the mark off again, and an answer made public as an
-announcement pointing at the question, which marks it answered unless
-asked not to. A question is named by its desk,
-`asker`: the asking entrant's desk, `entrant.<id>` with the id's 32 hex
-digits, and its number among the desk's questions in the contest.
+answers. A question is named by its desk, `asker`: the asking entrant's
+desk, `entrant.<id>` with the id's 32 hex digits, and its number among the
+desk's questions in the contest.
 """
 
 from typing import Annotated
@@ -167,16 +153,11 @@ async def unmark_question_answered(
 async def answer_question_publicly(
     organiser: ContestManager, asker: str, number: int, body: PublicAnswerRequest
 ) -> clarifications.PublicAnswer:
-    """On the task the question names, or else, or when that task is
-    withdrawn, on the contest, where every entrant reads it, pointing at
-    the question, which stays private. The question is marked answered
-    unless `mark` is false, and gets a message, "Answered publicly in the
-    announcement" and its title, which only its readers see, with the
-    announcement's `task`, `number` and `title` as the message's
-    `announcement`, so the page writes the message with the title as a
-    link to it. Answers with the announcement and the question as
-    it now stands. Sent again after a failure part way, it finishes the
-    announcement it posted rather than posting a second.
+    """On the task the question names, or, when it names none or that task
+    is withdrawn, on the contest, pointing at the question, which stays
+    private. The question is marked answered unless `mark` is false. Sent
+    again after a failure part way, it finishes the announcement it posted
+    rather than posting a second.
     """
     return await clarifications.answer_publicly(
         organiser,

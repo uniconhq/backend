@@ -1,7 +1,6 @@
 """The addresses the download door (`unicon/api/door.py`) serves files at,
-built here alone so no page builds one. An address names the org, contest
-and task by the names it was reached by, as the door reads them back, and
-each part of a path is quoted on its own so a name stays one segment.
+built here alone so no page builds one. Each part of a path is quoted on its
+own so a name stays one segment.
 """
 
 from collections.abc import Mapping
@@ -20,14 +19,13 @@ def quoted(path: str) -> str:
 
 
 def task_downloads(scope: Scope) -> str:
-    """Where the door serves a task's files from. `scope` is the task as
-    the route's path named it, so its label holds the names."""
+    """`scope` is the task as the route's path named it, so its label holds
+    the names."""
     assert scope.label is not None, "a task scope read from a path is labelled"
     return f"{DOWNLOADS}/{quoted(scope.label)}"
 
 
 def task_file(scope: Scope, version: str | None, path: str) -> str | None:
-    """One of a task's files at a version; none without a version."""
     if version is None:
         return None
     return f"{task_downloads(scope)}/versions/{quote(version, safe='')}/{quoted(path)}"
@@ -46,10 +44,8 @@ def workflow_version(owner: str, name: str, version: str, path: str) -> str:
 
 
 def submitted(inputs: Mapping[str, Any], at: str) -> dict[str, Any]:
-    """A submission's inputs as `submission.json` holds them, each file a
-    path and its address below `at`, the submission's own address; a part's
-    the same. Anything but a path is dropped, so no address comes from the
-    file itself."""
+    """Each file a path and its address below `at`. Anything but a path is
+    dropped, so no address comes from the file itself."""
     return {name: _addressed(given, at) for name, given in inputs.items()}
 
 

@@ -1,11 +1,5 @@
-"""A formula's line checked as it is written, for anyone signed in: a task's
-value's or a leaderboard's column's, among the others as the page holds
-them, answered with the tree a save would store, each problem at the span
-of the text it is about, what it gives, the line in words, the names it
-reads and what each value or column of its place gives. A body whose
-place does not match what it carries is refused. A stored formula reads
-back with forge's text: a task's values with the task's request, a
-contest's columns with its settings.
+"""A formula's line checked as it is written, for a task's value or a
+leaderboard's column, and a stored formula read back with forge's text.
 """
 
 from typing import Any

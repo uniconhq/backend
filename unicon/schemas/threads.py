@@ -1,8 +1,5 @@
-"""What the announcement and clarification routes take: an announcement's
-title and text, an answer made public, a question with the task it may name,
-and a comment. What they answer with are the forge's own `Announcement`,
-`Clarification` and `PublicAnswer`, every field of which may go out to the
-caller the route admits.
+"""What the announcement and clarification routes take. They answer with the
+forge's own `Announcement`, `Clarification` and `PublicAnswer`.
 """
 
 from pydantic import BaseModel
@@ -16,9 +13,8 @@ class AnnouncementRequest(BaseModel):
 
 
 class PublicAnswerRequest(AnnouncementRequest):
-    """An answer made public: the announcement's title and text, and
-    whether to mark the question answered, as a reply's "Mark it answered"
-    does; it is unless `mark` is false.
+    """An answer made public, and whether to mark the question answered, as a
+    reply's "Mark it answered" does.
     """
 
     mark: bool = True

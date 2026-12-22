@@ -1,7 +1,5 @@
-"""The role routes list the holders at a scope with where each holds it,
-grant, move and remove holders, and pass forge's three refusals through
-with their codes: a manager granting admin, the last admin leaving, and a
-contestant of the contest being given a role.
+"""The role routes list, grant, move and remove holders at a scope, and pass
+forge's three refusals through with their codes.
 """
 
 import httpx

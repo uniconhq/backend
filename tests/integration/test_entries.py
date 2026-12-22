@@ -1,11 +1,5 @@
-"""Entering a mark for a submission's value, over HTTP: the route hands
-forge the task, the entrant's row, the submission's number, the value and
-the mark as text, and answers the mark as it was kept; a mark forge
-refuses is `invalid_mark` with its words, as is a mark for a value the
-task gives no `entered` block. The grading queue hands forge the task and
-answers each row with its submissions, the cells that counted each and each
-mark, null while missing; a task no leaderboard has counted has an empty
-one.
+"""Entering a mark for a submission's value, and reading the grading queue,
+over HTTP. The route hands forge the mark as text.
 """
 
 import uuid

@@ -1,6 +1,5 @@
-"""Each of the package's typed errors comes out with its own status and code,
-in one place, and one the table does not know is answered as a fault. That
-an unauthenticated answer clears the cookie is in the integration tests,
+"""Each of the package's typed errors comes out with its own status and code.
+That an unauthenticated answer clears the cookie is in the integration tests,
 since the cookie's flags are forge's.
 """
 

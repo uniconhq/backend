@@ -1,24 +1,8 @@
 """A contest's or a task's files, read as the organiser and written by the
-platform with the organiser as each change's author: a folder's entries,
-one file at a version, the history and a write, and a contest's rollback.
-The reads are served under the contest and the task prefixes, made by
-`router_at`, so each kind gets its own operation names; a write is a
-contest's alone, since a task's files change only by the task's save.
-Reading needs the observer role at the place and writing the manager role.
-The history names each change's `author` by username beside `author_id`,
-whether or not they still hold a role there, so a page names every author
-without a route that names users.
-
-A write carries the token the file was read with, and one that has moved
-since is answered `conflict` with nothing written. A write to a contest's
-file answers with the version it made and, for `contest.yaml`, the notes its
-leaderboards report, as a task's save answers its own. A contest's rollback writes the file as it
-was at an older version back as a new change, so it answers as a write
-does. A folder's entries mark each file forge writes itself. A file
-that is an upload is read and listed with `upload`, the size and digest of
-what it holds. A contest's settings are also read as their form's plain
-values and saved from them, through the same write as `contest.yaml`'s; a
-task's are its request, read and saved with the task's routes.
+platform with the organiser as each change's author. A write is a contest's
+alone, since a task's files change only by the task's save. A write carries
+the token the file was read with, and one that has moved since is answered
+`conflict` with nothing written.
 """
 
 from typing import Annotated
@@ -43,7 +27,6 @@ from unicon.schemas.files import (
 
 
 def router_at(kind: ScopeKind) -> APIRouter:
-    """The file routes under the prefix of `kind`, a contest or a task."""
     name = kind.value.capitalize()
     router = APIRouter(prefix=PREFIX[kind], tags=["files"])
     Observer = Annotated[Organiser, Depends(require(Role.OBSERVER, kind))]
@@ -140,7 +123,7 @@ def router_at(kind: ScopeKind) -> APIRouter:
 
 
 def _href(organiser: Organiser, version: str | None, path: str) -> str | None:
-    """Where a task's file at `version` downloads; a contest's does not."""
+    """A contest's file does not download."""
     if organiser.scope.kind is not ScopeKind.TASK:
         return None
     return downloads.task_file(organiser.scope, version, path)

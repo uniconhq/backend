@@ -1,14 +1,6 @@
 """What the file routes take and answer with. A file's content travels as
 text: as it is when its bytes are UTF-8, and in base64 when they are not, so
-a binary file makes the same round trip as a text one. A task's file may
-instead be a file the organiser uploaded, which its save names by its
-upload (`written_content`), and is read back with `upload`, the size and
-digest of what it holds. The token a file
-is read with goes back with the write, and none creates the file. A
-folder's entries go out as `TreeEntry`, an upload's carrying the same
-`upload`, and the history as the forge's own `Change`. A file that
-downloads names its address at the download door as `href`. A contest's
-settings also travel as a form's plain values (`Settings`).
+a binary file makes the same round trip as a text one.
 """
 
 import base64
@@ -55,8 +47,7 @@ class Encoded(BaseModel):
 def written_content(
     encoding: Encoding, content: str | None, upload: uuid.UUID | None
 ) -> bytes | Uploaded:
-    """What a task's file is written as: the decoded `content`, or the
-    `upload` it names. `ValueError` unless exactly one of the two is given,
+    """`ValueError` unless exactly one of `content` and `upload` is given,
     or for content that does not decode as its `encoding` says.
     """
     if (content is None) == (upload is None):
@@ -72,13 +63,11 @@ def token_of(value: str | None) -> ConflictToken | None:
 
 
 class FileContent(BaseModel):
-    """One file at one version, with the token a write presents back, and
-    `upload` when it is a file an organiser uploaded: its `content` is then
-    the pointer to the bytes, never opened as text, and `upload` the size
-    and SHA-256 of what it holds. A typed file has none. `version` is the
-    commit holding the file as read, the latest change to it or the one it
-    was read at; null when the forge names no commit and it was not read
-    at one. `href` is where the download door serves it: a task's file at
+    """One file at one version, with the token a write presents back. For a
+    file an organiser uploaded, `content` is the pointer to the bytes, never
+    opened as text, and `upload` the size and SHA-256 of what it holds.
+    `version` is null when the forge names no commit and it was not read at
+    one. `href` is where the download door serves it: a task's file at
     `version`, a workflow draft's as last saved; null for a contest's file
     and a task's without a version.
     """
@@ -110,10 +99,9 @@ class FileContent(BaseModel):
 
 
 class TreeEntry(BaseModel):
-    """One entry of a folder, as the forge lists it (`forge.api.files.
-    TreeEntry`), with `href`, where the download door serves a file, as
-    `FileContent` says; null for a folder. `forge` marks a file or folder
-    forge writes itself, which is read but never changed or removed.
+    """One entry of a folder, with `href` as `FileContent` says; null for a
+    folder. `forge` marks a file or folder forge writes itself, which is
+    read but never changed or removed.
     """
 
     path: str
@@ -155,8 +143,7 @@ class WriteFile(Encoded):
     @model_validator(mode="before")
     @classmethod
     def _no_upload(cls, given: Any) -> Any:
-        # A contest's file takes typed content alone; an upload named beside
-        # it is refused rather than dropped.
+        # An upload named beside the content is refused rather than dropped.
         if isinstance(given, dict) and "upload" in given:
             raise ValueError("A contest's file cannot be an upload.")
         return given
@@ -177,9 +164,8 @@ class RollbackFile(BaseModel):
 
 class Written(BaseModel):
     """A contest's file written: the version the change made, and, for
-    `contest.yaml`, each leaderboard's `notes` on the tasks it covers, such as one
-    that counts nothing from a task, the notes the organisers' reading of
-    the leaderboards carries beside each.
+    `contest.yaml`, each leaderboard's `notes` on the tasks it covers, such
+    as one that counts nothing from a task.
     """
 
     version: str
@@ -189,17 +175,13 @@ class Written(BaseModel):
 class Settings(BaseModel):
     """A contest's settings as their form reads them: `contest.yaml`'s data
     as plain values, its leaderboards and their columns as lists of named
-    entries, with the token a save presents back. When the file does not read as
-    settings, `values` is null and `unreadable` says why; a file not there
-    yet has empty values and no token. `machines` are the choices of where
-    the contest's gradings run, as the form offers them, and `pool` the one
-    it grades on now. `formulas` are each leaderboard column's line, by the
-    leaderboard's key and the column's name. `opening` is what still keeps
-    a draft contest from opening, each as the save that opens it would be
-    refused, with the task it is about and the part of it to mend, empty
-    once it is open; and `defaults` what a contest's ways in are where its
-    settings say nothing: the ways of a contest naming none, and how each
-    kind of way approves when it does not say.
+    entries. When the file does not read as settings, `values` is null and
+    `unreadable` says why; a file not there yet has empty values and no
+    token. `machines` are the choices of where the contest's gradings run,
+    and `pool` the one it grades on now. `opening` is what still keeps a
+    draft contest from opening, each as the save that opens it would be
+    refused, empty once it is open; and `defaults` what a contest's ways in
+    are where its settings say nothing.
     """
 
     values: Values | None
@@ -229,9 +211,7 @@ class Settings(BaseModel):
 
 class WriteSettings(BaseModel):
     """A contest's settings saved from its form: every value, as `Settings`
-    gives them, written into `contest.yaml` as it is, `token` being the one
-    they were read with, and `confirm` and `asked` doing what they do for a
-    file's write.
+    gives them, written into `contest.yaml` as it is.
     """
 
     values: Values

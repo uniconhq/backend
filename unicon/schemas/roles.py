@@ -9,8 +9,7 @@ from unicon.schemas.account import Person
 
 class Holder(BaseModel):
     """Someone holding `role` at the scope asked about, held directly at
-    `at_names`: that scope, or a broader one, such as the org of a contest
-    whose admin is listed at the contest. `may_change` says whether the
+    `at_names`: that scope, or a broader one. `may_change` says whether the
     caller may change or take the role, held here and not above.
     """
 
@@ -31,8 +30,7 @@ class GrantRequest(BaseModel):
 
 class RoleAbilities(BaseModel):
     """What a role lets its holder do at a kind of place: everything the
-    role `below` it does, null for the lowest, and each thing it `adds`, a
-    sentence a person reads.
+    role `below` it does, null for the lowest, and each thing it `adds`.
     """
 
     below: Role | None

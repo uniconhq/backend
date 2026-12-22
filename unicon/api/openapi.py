@@ -64,7 +64,6 @@ def _answers_carry_every_field(document: dict[str, Any]) -> None:
 
 
 def _reached(roots: list[Any], schemas: dict[str, Any]) -> set[str]:
-    """The names of the schemas `roots` refer to, directly or through others."""
     found: set[str] = set()
     pending = list(roots)
     while pending:

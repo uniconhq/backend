@@ -1,7 +1,5 @@
-"""A delayed submission held to the most submissions, over HTTP (#445): one
-retried once its entrant has no room left ends `over_limit`, which the
-organisers' list says beforehand, the retry answers, and its contestant
-reads with the most they reached.
+"""A delayed submission held to the most submissions, over HTTP: one
+retried once its entrant has no room left ends `over_limit`.
 """
 
 import httpx

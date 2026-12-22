@@ -1,7 +1,5 @@
-"""An org's grading machines, for its admin: add one under a name they
-give, given the command that sets it up and, apart, the token the command
-asks for, shown once; list them with what each has; and remove one at
-once. Forge reads and changes them at the CI and keeps none of its own.
+"""An org's grading machines, for its admin. Forge reads and changes them
+at the CI and keeps none of its own.
 """
 
 from typing import Annotated

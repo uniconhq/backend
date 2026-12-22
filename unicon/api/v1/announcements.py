@@ -1,18 +1,6 @@
 """Announcements: an organiser's messages to a contest or a task, and the open
-ones a signed-in person reads.
-
-The organiser's five routes, listing every announcement, closed ones
-included, posting, editing, closing and reopening, are served under the
-contest and the task prefixes, made by `router_at`, so each kind gets its
-own operation names. Listing needs the observer role at the place and the
-rest the manager role. There is no delete: a closed announcement stays
-readable, and one closed by mistake is reopened.
-
-A signed-in person reads the open announcements of a contest they see with
-those of each task released to them, beside the contest's home, and of one
-released task, beside its page. Those need a session and no role; a contest
-or task the caller may not see is not found, the same as one that is not
-there.
+ones a signed-in person reads. There is no delete: a closed announcement
+stays readable, and one closed by mistake is reopened.
 """
 
 from typing import Annotated
@@ -62,9 +50,6 @@ async def list_task_announcements(
 
 
 def router_at(kind: ScopeKind) -> APIRouter:
-    """The organiser's announcement routes under the prefix of `kind`, a
-    contest or a task.
-    """
     name = kind.value.capitalize()
     router = APIRouter(prefix=PREFIX[kind], tags=["announcements"])
     Observer = Annotated[Organiser, Depends(require(Role.OBSERVER, kind))]

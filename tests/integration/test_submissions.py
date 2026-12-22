@@ -1,13 +1,6 @@
 """A contestant's submissions through the routes: a submit answered with the
-new submission and its queued grading, the same one read back in the list
-and by its number, what it was made with and one of its files as a download
-nothing in the browser runs, an input given in parts read back part by part
-by its entrant and by staff; the same key sent twice making one submission;
-and the refusals a submit meets, each with its code and what it carries: the
-task's rate with `retry_at` and a `Retry-After` header, the submissions the
-task allows, a key that is not one, and an upload that is not a checked file
-or not the caller's. Another contestant's submission is no such submission,
-and every route needs a session.
+new submission and its queued grading, the same key sent twice making one
+submission, and the refusals a submit meets, each with its code.
 """
 
 import hashlib
@@ -462,7 +455,7 @@ async def test_the_submission_routes_need_a_session(
 async def test_a_json_number_as_any_inputs_value_is_refused_not_read_as_true_or_false(
     client: httpx.AsyncClient, entered: FakeForge, value: object
 ) -> None:
-    """A number travels as the text of its digits (#427), and true and false
+    """A number travels as the text of its digits, and true and false
     as themselves: 1, 0 and 1.0 are none of these."""
     made = await upload(client, entered, SOURCE)
     body = _submit_body(made["id"])

@@ -1,15 +1,6 @@
-"""A person's upload through the routes: a slot naming where to send the
-file, the bytes through the upload door, and the completion once the forge
-holds them. A file the forge already holds needs no upload at all.
-
-The door is what the proxy asks before it reads a body. It answers 204 and
-two headers for the owner's own waiting upload of exactly the length the
-request carries; everything else is 403 with no reason, so nothing is
-learned from which refusal it was. It is left out of the OpenAPI document,
-because its answer carries a credential.
-
-Also here: the refusals a slot meets, each with its code; someone else's
-upload is no such upload; and every route needs a session.
+"""A person's upload through the routes: a slot, the bytes through the upload
+door the proxy asks before it reads a body, and the completion once the forge
+holds them. The door answers 403 with no reason, so nothing is learned from which refusal it was.
 """
 
 import hashlib

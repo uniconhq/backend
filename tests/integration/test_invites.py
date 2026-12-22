@@ -1,8 +1,6 @@
 """The invite routes: an organiser makes, lists, sends again and withdraws a
 scope's invites; the person they are for lists, opens, accepts and declines
-their own, and nobody else can; accepting a place in a contest registers
-them and says so. Forge's refusals come back with their codes,
-a lapsed invite and a manager inviting an admin among them.
+their own, and nobody else can.
 """
 
 from dataclasses import replace

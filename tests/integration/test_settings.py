@@ -1,8 +1,6 @@
 """A contest's settings as their form's values through the routes, and a
 task's as its request: read by an observer, a contest's saved by a manager
-with every comment of the file kept, a task's saved with the task, and the
-refusals a save meets: a stale token, an admin-only key changed by a manager, two
-entries with one name, and an observer's save.
+with every comment of the file kept, and the refusals a save meets.
 """
 
 from typing import Any

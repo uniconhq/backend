@@ -1,6 +1,4 @@
-"""Making a contest makes it before the request answers, and the org lists
-it. A name that is taken or breaks the rules is refused. One contest reads
-as the list tells it, for an observer at the contest, without its state and
+"""Making, listing and reading a contest: one reads without its state and
 dates while its settings do not read.
 """
 

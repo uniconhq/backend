@@ -120,10 +120,9 @@ async def test_a_request_without_a_session_is_checked_too(client: httpx.AsyncCli
 @pytest.mark.parametrize(
     "path",
     [
-        "/api/v1/events/forge",
         "/api/v1/events/forge/",
-        "/api/v1/events/forge/acme/more",
-        "/api/v1/events/forgery/acme",
+        "/api/v1/events/forge/acme",
+        "/api/v1/events/forgery",
         "/api/v1/orgs",
         "/api/v1/orgs/acme/roles",
         "/api/v1/gradings/0192f4a4-7b7e-7000-8000-000000000001/cancel",

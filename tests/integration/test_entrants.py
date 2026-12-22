@@ -1,10 +1,5 @@
-"""Registering an entrant and deciding it, over HTTP. A registration leaves a
-pending entrant with the caller its only member, and a refused one answers
-with the rule's code; the caller's registration panel shows their entrant,
-whether and how they may register, and the reason after a rejection. A
-manager lists, approves, rejects, reopens a rejection, removes and extends,
-each answer being the entrant as it now stands, and a contestant is refused
-every one of those. A refusal of a decision carries its code.
+"""Registering an entrant and deciding it, over HTTP: the caller's
+registration panel, and a manager's approve, reject, reopen, remove and extend.
 """
 
 import re
@@ -28,10 +23,8 @@ async def _register_carol(
 
 
 async def _settings(client: httpx.AsyncClient, world: FakeForge, extra: str) -> None:
-    """acme/spring's settings with `extra` added, written as an admin's
-    change at the forge would leave it: the contest is running already, and
-    a save through the API no longer changes a started contest's entrant
-    sizes. ada is signed in afterwards.
+    """Written at the forge, since a save through the API no longer changes
+    a started contest's entrant sizes. ada is signed in afterwards.
     """
     await sign_in_as(client, world, 7)
     repo = world.state.repos[("acme", "spring.contest")]

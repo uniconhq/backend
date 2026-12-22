@@ -1,6 +1,5 @@
-"""One record per request: method, path, status and timing. Nothing from the
-request itself goes into it: not the query string, which carries the sign-in
-code and state on the callback, not the cookie, not the body.
+"""One record per request. The query string stays out of it, since it
+carries the sign-in code and state on the callback.
 """
 
 import time

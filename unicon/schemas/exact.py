@@ -1,7 +1,6 @@
 """Numbers as the API serves them: exactly, as a string of plain decimal
-digits, so a score, a key or a reported value reads back as the forge holds
-it, which a JSON number read into a float would not. A number that is not a
-decimal, a third say, is written to 30 significant digits.
+digits, which a JSON number read into a float would not. A number that is
+not a decimal, a third say, is written to 30 significant digits.
 """
 
 import math

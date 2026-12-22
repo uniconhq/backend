@@ -1,35 +1,11 @@
-"""The one check in front of every organiser route. `require(role, at)` is a
-dependency that reads the session, builds the scope from the route's path,
-asks forge once whether the caller holds at least `role` there, counting
-roles held at broader scopes, and hands the route the `Organiser` forge
-returns. The action the route then calls takes that `Organiser` and reads
-no roles of its own, so a request reads them once. A caller below the role
-is refused with `forbidden` before the route runs.
+"""The one check in front of every organiser route, and the URL of each kind
+of scope beside it. The action a route calls takes the `Organiser` the guard
+hands it and reads no roles of its own, so a request reads them once.
 
-A few reads are open to anyone holding any role at the scope or at anything
-in it, and the action narrows what each reads to where they hold one:
-`anywhere(at)` is their dependency. It asks as `require(Role.OBSERVER, at)`
-does first, so an observer there costs the same one read; someone holding
-roles only further in has their roles read twice more, once to find one and
-once to check it, and the `Organiser` is theirs at that narrower scope. A
-forge that does not answer the read that finds one is `forge_unavailable`.
-Holding none, or naming a scope that is not there, is `forbidden`, naming
-the address. The lists of an org's contests and a contest's tasks answer
-the same people with what they hold a role in, and someone holding none
-with none: `listing(at)` is their dependency, handing the route no
-`Organiser` for them.
-
-The URL of each kind of scope is here too, beside the function that reads a
-scope back out of it, so the path and the scope it names are written in one
-place: `/orgs/{org}`, `/orgs/{org}/contests/{contest}` and
-`/orgs/{org}/contests/{contest}/tasks/{task}`. The names in the path are
-labels: forge turns them into the scope of keys a role is held at. For an
-organiser route a part that is not there is `forbidden` like a scope the
-caller may not reach, unless they hold the role above it, so the routes
-tell nobody else what exists. `ContestAtPath` and `TaskAtPath` are the
-contest and task scopes read from the path, `not_found` in fixed words when
-a part is not there or not theirs to see, so hidden and missing read alike,
-for the routes a contestant calls, which need a session and no role.
+For an organiser route a part of the path that is not there is `forbidden`
+like a scope the caller may not reach, so the routes tell nobody else what
+exists. `ContestAtPath` and `TaskAtPath`, for the routes a contestant calls,
+are `not_found` in fixed words instead, so hidden and missing read alike.
 """
 
 from collections.abc import Awaitable, Callable
@@ -63,8 +39,8 @@ TaskAtPath = Annotated[Scope, Depends(_task)]
 
 
 def require(role: Role, at: ScopeKind = ScopeKind.ORG) -> Callable[..., Awaitable[Organiser]]:
-    """The dependency for a route under the `at` prefix that needs `role`
-    there. Its path parameters are the ones that prefix names.
+    """For a route under the `at` prefix that needs `role` there, counting
+    roles held at broader scopes.
     """
     return GUARDS[at](role)
 
@@ -101,15 +77,17 @@ GUARDS: dict[ScopeKind, Callable[[Role], Guard]] = {
 
 
 def anywhere(at: ScopeKind = ScopeKind.ORG) -> Guard:
-    """The dependency for a route under the `at` prefix, an org or a
-    contest, open to anyone holding a role there or at anything in it.
+    """For a route under the `at` prefix, an org or a contest, open to anyone
+    holding a role there or at anything in it; the action narrows what each
+    reads to where they hold one.
     """
     return ANYWHERE[at]
 
 
 async def _held_under(session: Session, org: str, contest: str | None = None) -> Organiser:
-    """The caller as an observer of the scope the names name, or, holding no
-    role there, as an organiser at a scope in it where they hold one.
+    """The caller as an observer of the scope, or, holding no role there, at
+    a scope in it where they hold one. Asking at the scope first means an
+    observer there costs one read.
     """
     try:
         return await access.organiser_at(session, Role.OBSERVER, org, contest)
@@ -158,10 +136,8 @@ Lister = Callable[..., Awaitable[Organiser | None]]
 
 
 def listing(at: ScopeKind = ScopeKind.ORG) -> Lister:
-    """The dependency for a list under the `at` prefix, an org or a
-    contest, that answers with the ones the caller holds a role in: the
-    caller as `anywhere(at)` finds them, or None when they hold no role
-    there or in it.
+    """For a list under the `at` prefix that answers with the ones the
+    caller holds a role in: None when they hold no role there or in it.
     """
     return LISTING[at]
 

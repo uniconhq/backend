@@ -1,9 +1,6 @@
-"""Taking a task out of its contest through the routes: the organisers' task
-list says what it would do and how many submissions the task has, a task
-nobody submitted to is removed, one with a submission is withdrawn, kept
-from entrants and their submits until it is put back, and a request that
-would now do the other than the organiser confirmed is refused with the
-count as it is now. Only a manager of the contest may.
+"""Taking a task out of its contest through the routes: a task nobody
+submitted to is removed, one with a submission is withdrawn, and a request that
+would now do the other than the organiser confirmed is refused.
 """
 
 import httpx

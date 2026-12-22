@@ -1,19 +1,6 @@
-"""The one guard in front of every organiser route. Each route is refused to
-a caller holding the role just below the one it needs at the scope it names,
-with the refusal naming that role and scope, and admitted for a caller
-holding exactly that role there. A role held at a broader scope counts, one
-held at a narrower scope does not reach up, and a request reads the caller's
-roles once. The few reads open to any role at a scope or anything in it are
-in a table of their own: a role at the scope or at any narrower one is
-admitted, and none there is refused naming the address. The lists of
-contests and of tasks answer anyone signed in with the ones they hold a role
-in, none for someone holding none. Every route under an
-org is in one of the tables but the ones that need only a session, such
-as those a contestant calls, and the ones open to a visitor, such as a task's
-public files and the inputs it shows, so a route added there is held to the guard the day it
-exists. Every route anywhere that needs no
-session at all is in a list of its own, so a route that forgets the session
-is caught the day it exists too.
+"""The one guard in front of every organiser route. Every route under an org
+and every route needing no session is listed here, so a route added without
+the guard, or that forgets the session, is caught the day it exists.
 """
 
 from dataclasses import replace
@@ -58,7 +45,6 @@ CANCEL = {"reason": "Not counted."}
 MARK = {"value": "review", "mark": "5"}
 ASKER = "entrant." + "0" * 31 + "1"
 """An asker as a question names one: an entrant's desk."""
-TASK_FILE = {"path": "data/weights.bin", "size": 1, "sha256": "0" * 64}
 PREVIEW = {"show": {}, "moment": "always"}
 SESSION_ONLY = {
     "createOrg",
@@ -171,7 +157,6 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("POST", f"{TASK}/results/hide", {}, Role.MANAGER, SUM),
     ("POST", f"{TASK}/regrades/{NO_GRADING}/dismiss", None, Role.MANAGER, SUM),
     ("GET", f"{TASK}/regrades/{NO_GRADING}", None, Role.MANAGER, SUM),
-    ("POST", f"{TASK}/organise/uploads", TASK_FILE, Role.MANAGER, SUM),
     ("GET", f"{CONTEST}/announcements", None, Role.OBSERVER, SPRING),
     ("POST", f"{CONTEST}/announcements", NOTE, Role.MANAGER, SPRING),
     ("PATCH", f"{CONTEST}/announcements/1", NOTE, Role.MANAGER, SPRING),

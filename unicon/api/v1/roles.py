@@ -1,11 +1,6 @@
 """Who holds a role at an org, a contest or a task, and adding, moving and
-removing them. The same three routes are served under each kind of scope,
-made by `router_at`, so each kind gets its own operation names in the
-document. Listing needs the observer role at the scope and changing needs
-manager; forge refuses a manager granting or removing admin, removing the
-last admin, and giving a role to a contestant of the contest, and each
-refusal comes back with its code. What each role lets its holder do, in a
-person's words, is one read for anyone signed in.
+removing them. The same routes are served under each kind of scope, made by
+`router_at`, so each kind gets its own operation names in the document.
 """
 
 from typing import Annotated
@@ -41,7 +36,6 @@ async def get_role_abilities(session: CurrentSession) -> dict[str, dict[str, rol
 
 
 def router_at(kind: ScopeKind) -> APIRouter:
-    """The role routes under the prefix of `kind`."""
     name = kind.value.capitalize()
     router = APIRouter(prefix=PREFIX[kind], tags=["roles"])
     Observer = Annotated[Organiser, Depends(require(Role.OBSERVER, kind))]

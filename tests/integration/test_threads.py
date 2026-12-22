@@ -1,21 +1,12 @@
 """Announcements and clarifications over HTTP, the forge's push telling the
-streams what it changed, and the stream itself. An organiser posts, edits,
-closes and reopens an announcement and a contestant reads the open ones
-beside the contest's home and a task's page. A contestant asks a question, an
-organiser sees it in the inbox, replies, marks it answered, which takes it
-out of the inbox, and unmarks it; the contestant's follow-up on an answered
-question opens it again; and an answer made public reaches every
-contestant. Someone who is not an approved contestant asks nothing, and an
-empty title is refused naming it. A signed push is answered and then
-publishes the id of the thread it names. The stream needs a session, and
-writes each nudge as an event named by its kind with the id as its data.
+streams what it changed, and the stream itself, which writes each nudge as an
+event named by its kind with the id as its data.
 """
 
 import hashlib
 import hmac
 import json
 from collections.abc import AsyncIterator
-from urllib.parse import urlsplit
 
 import httpx
 import psycopg
@@ -23,6 +14,7 @@ import pytest
 from forge.api import events as forge_events
 from forge.api import live as forge_live
 from forge.api.errors import Unavailable
+from forge.api.events import EVENTS_PATH
 from forge.api.live import Nudge, NudgeKind
 from forge.testing import FakeForge, Setup
 
@@ -193,9 +185,7 @@ async def test_a_signed_push_is_answered_and_then_publishes_the_thread_it_names(
     client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
 ) -> None:
     entrant = await entrant_of(client)
-    push = entered.state.orgs["acme"].event_push
-    assert push is not None
-    url, secret = push
+    secret = held_setup.settings.event_secret.get_secret_value()
     body = json.dumps(
         {
             "repository": {
@@ -211,7 +201,7 @@ async def test_a_signed_push_is_answered_and_then_publishes_the_thread_it_names(
         await listening.execute("LISTEN unicon_live")
 
         answered = await client.post(
-            urlsplit(url).path,
+            EVENTS_PATH,
             content=body,
             headers={"X-Forgejo-Signature": signature, "X-Forgejo-Event": "issue_comment"},
         )
@@ -275,12 +265,11 @@ async def test_a_stream_forge_refuses_is_an_error_answer_and_never_a_200(
 async def test_a_push_whose_publish_fails_is_answered_and_the_failure_logged(
     client: httpx.AsyncClient,
     entered: FakeForge,
+    held_setup: Setup,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    push = entered.state.orgs["acme"].event_push
-    assert push is not None
-    url, secret = push
+    secret = held_setup.settings.event_secret.get_secret_value()
     body = b'{"repository": {"name": "spring.contest", "owner": {"login": "acme"}}}'
     signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
@@ -290,7 +279,7 @@ async def test_a_push_whose_publish_fails_is_answered_and_the_failure_logged(
     monkeypatch.setattr(forge_events, "publish", failing)
 
     answered = await client.post(
-        urlsplit(url).path,
+        EVENTS_PATH,
         content=body,
         headers={"X-Forgejo-Signature": signature, "X-Forgejo-Event": "issues"},
     )

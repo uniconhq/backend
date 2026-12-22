@@ -1,10 +1,5 @@
-"""A contest's and a task's files through the routes: a folder's entries, a
-file at the latest and at an older version, the history, a write that
-answers with its version at a contest and as a save at a task, a stale
-token answered as a conflict, a binary file's round trip through base64, a
-rollback as a new change, and the refusals a write meets: an admin-only key
-changed by a manager, a `contest.yaml` that does not validate or opens the
-contest before its task is published, and a path that leaves the place.
+"""A contest's and a task's files through the routes: reading, history,
+writes and rollbacks, and the refusals a write meets.
 """
 
 import base64

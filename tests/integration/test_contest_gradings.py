@@ -1,14 +1,5 @@
-"""A contest's gradings over HTTP, for an observer of the contest: the feed,
-newest first, each row the grading, whether it is its submission's latest
-attempt, its task by name and letter, its entrant and the member who
-submitted it, narrowed by task, by username, by entrant, by status and to
-each submission's latest attempt, a grading the sweep settled read as `system_error`
-and one staff cancelled with their sentence; a username or an entrant that
-cannot be one a validation error; and the queue depth, counted by status,
-with the failed gradings that wait, the ones the feed gives filtered to the
-latest attempts in system error. Someone holding a role at some of its
-tasks alone reads both over those tasks, a contestant is refused both, and
-both need a session.
+"""A contest's gradings over HTTP: the feed, narrowed by task, username,
+entrant, status and latest attempt, and the queue depth counted by status.
 """
 
 import httpx
@@ -33,7 +24,7 @@ QUEUE = f"{CONTEST}/gradings/queue"
 
 
 async def _submit(client: httpx.AsyncClient, forge: FakeForge) -> str:
-    """A submission of acme/spring/sum by whoever is signed in; its grading."""
+    """By whoever is signed in; returns its grading."""
     made = await upload(client, forge, SOURCE)
     submitted = await client.post(
         f"{TASK}/submissions",
@@ -60,9 +51,7 @@ async def _two(client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup)
 async def _four(
     client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
 ) -> tuple[str, str, str, str]:
-    """carol's grading and her entrant, then bob's and his, with ada signed
-    in.
-    """
+    """carol's grading and her entrant, then bob's and his, with ada signed in."""
     hers = await entrant_of(client)
     carols = await _submit(client, entered)
     his = await enter(client, entered, held_setup, 8)

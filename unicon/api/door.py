@@ -1,51 +1,15 @@
 """The two questions the proxy asks before it lets a person's bytes through,
 one for each direction.
 
-**Uploads.** A browser sends a file to `/-/uploads/<id>` on this host. Before
-nginx reads a byte of the body it makes a side request here, carrying the
-browser's headers and none of its body (`auth_request`). This route answers
-204 and two headers when that upload may start: where at the forge the bytes
-go, and what credential to present there. nginx puts the body through to that
-path with that credential in place of whatever the browser sent, so the
-browser never sees either, and the forge checks the person's own write access
-to the repository as it hashes what arrives.
+Before nginx reads a byte of an upload's body, or serves a download under
+`/-/downloads/`, it makes a side request here with the browser's headers
+(`auth_request`). The answer names where at the forge the bytes go or come
+from and what credential to present there; nginx swaps that in for whatever
+the browser sent, so the browser never sees either, and a file of any size
+passes through the proxy and never through this process.
 
-**Downloads.** A browser asks for one file of one of its own submissions at
-`/-/downloads/<org>/<contest>/<task>/<number>/<path>`, or, holding a role
-reaching the task, observer or above, for one of an entrant's submitted
-files at
-`/-/downloads/<org>/<contest>/<task>/entrants/<entrant>/<number>/<path>`,
-or for one of the task's own files at
-`/-/downloads/<org>/<contest>/<task>/versions/<version>/<path>`, the version
-a read of the file named, or, for anyone who may read a workflow's version,
-for one of the files it was frozen with at
-`/-/downloads/workflows/<owner>/<name>/versions/<version>/<path>`, or, for
-whoever may change a workflow, for one of its draft's files at
-`/-/downloads/workflows/<owner>/<name>/draft/<path>`. A workflow's version
-is `v` and a number and a task's a commit's id, so the two never name the
-same address. An input the task's `show` shows that is a file, or a file of
-a folder it shows, is served the same way, to whoever reads the task's
-page while it is shown, a visitor with no session included where the
-statement is public: a setting at
-`/-/downloads/<org>/<contest>/<task>/inputs/<name>[/<path>]` and a run's
-own input at
-`/-/downloads/<org>/<contest>/<task>/runs/<group>/<place>/inputs/<name>[/<path>]`,
-the run by the entry's `of` and its place there; and, to the
-submission's own contestant alone, a run's input their result shows them,
-at `/-/downloads/<org>/<contest>/<task>/<number>/runs/<group>/<place>/inputs/<name>[/<path>]`.
-`<path>` names a file below a folder. nginx asks here the same way, and
-the answer is where at the forge that file is read whole, what credential
-to present there, and how the download is named. nginx streams the forge's answer to
-the browser, so a file of any size passes through the proxy and never
-through this process, and a range or a resumed download is the forge's to
-answer.
-
-Three things keep these routes to themselves. The proxy never routes them
-from outside, they are left out of the OpenAPI document, and the only thing
-they answer to is a session cookie for the upload's own owner, the
-submission's own contestant, an organiser of the task, or a reader of the
-workflow, or for a shown input whoever may read the task's statement.
-Everything else is 403 with no reason.
+The proxy never routes these from outside and they are left out of the
+OpenAPI document. Everything the door refuses is 403 with no reason.
 """
 
 import re
@@ -99,7 +63,6 @@ async def upload_door(
     original_uri: Annotated[str, Header(alias="X-Original-URI")] = "",
     upload_length: Annotated[str, Header(alias="X-Upload-Length")] = "",
 ) -> None:
-    """Whether this upload may start, and if so where its bytes go."""
     door = await uploads.door(session, _upload_of(original_uri), length=_length_of(upload_length))
     response.headers[PATH_HEADER] = door.path
     response.headers[AUTHORIZATION_HEADER] = door.authorization
@@ -111,10 +74,7 @@ async def download_door(
     response: Response,
     original_uri: Annotated[str, Header(alias="X-Original-URI")] = "",
 ) -> None:
-    """Whether this file may be downloaded by the caller, and if so where it
-    is read from and what it is called. Only a shown input of the task's
-    page is read with no session.
-    """
+    """Only a shown input of the task's page is read with no session."""
     shown = _input_download_of(original_uri)
     if shown is not None:
         reader = await (
@@ -162,17 +122,14 @@ async def download_door(
 
 
 async def _submitted(session: Session, asked: Download) -> Door:
-    """The door to a file of one of the caller's own submissions."""
     assert asked.number is not None
     scope = await names.scope_at(asked.org, asked.contest, asked.task)
     return await submissions.download(session, tasks.task_id_of(scope), asked.number, asked.path)
 
 
 async def _shown_input(session: Session | None, asked: InputDownload) -> tuple[Door, str]:
-    """The door to a file of an input the task shows, with the file's own
-    name to save it under: to whoever reads the task's page, signed in or
-    not, or of a run the caller's own submission shows them. A folder asked
-    for whole is no file.
+    """With the file's own name to save it under. A folder asked for whole
+    is no file.
     """
     scope = await names.scope_at(asked.org, asked.contest, asked.task)
     task = tasks.task_id_of(scope)
@@ -193,9 +150,8 @@ async def _shown_input(session: Session | None, asked: InputDownload) -> tuple[D
 
 
 async def _task_file(session: Session, asked: Download) -> Door:
-    """The door to one of the task's own files at a version, for an
-    organiser of the task. Not holding the role is refused in the door's
-    own words, as everything else is, so the answer names no role.
+    """Not holding the role is refused in the door's own words, as
+    everything else is, so the answer names no role.
     """
     assert asked.version is not None
     try:
@@ -209,10 +165,6 @@ async def _task_file(session: Session, asked: Download) -> Door:
 
 
 async def _organised(session: Session, asked: Download) -> Door:
-    """The door to one file of an entrant's submission, for an observer of
-    the task or above. Not holding the role is refused in the door's own
-    words, as everything else is.
-    """
     assert asked.number is not None and asked.entrant is not None
     try:
         organiser = await access.organiser_at(
@@ -227,9 +179,6 @@ async def _organised(session: Session, asked: Download) -> Door:
 
 
 def attachment(path: str) -> str:
-    """A download named after the file's own name, the last segment of its
-    path, quoted for the header when it is not plain.
-    """
     name = path.rsplit("/", 1)[-1]
     quoted = quote(name, safe="")
     if quoted == name:
@@ -238,9 +187,8 @@ def attachment(path: str) -> str:
 
 
 def _upload_of(original_uri: str) -> uuid.UUID:
-    """The upload the browser's request names. The proxy matches the shape
-    of the path before it asks, so anything else here is a request that did
-    not come through it.
+    """The proxy matches the shape of the path before it asks, so anything
+    else here is a request that did not come through it.
     """
     path = original_uri.split("?", 1)[0]
     try:
@@ -250,19 +198,14 @@ def _upload_of(original_uri: str) -> uuid.UUID:
 
 
 def _length_of(upload_length: str) -> int:
-    """How many bytes the browser says it is sending. A request with no
-    length, or one that is not a number, sends nothing this route will
-    vouch for.
-    """
     if not upload_length.isascii() or not upload_length.isdigit():
         raise Forbidden(REFUSED)
     return int(upload_length)
 
 
 def _number(part: str) -> bool:
-    """Whether a segment is a submission's number, in the range the API's
-    own routes take, so a number no submission can have is refused before
-    forge is asked.
+    """In the range the API's own routes take, so a number no submission
+    can have is refused before forge is asked.
     """
     return (
         part.isascii()
@@ -274,11 +217,6 @@ def _number(part: str) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class Download:
-    """What a download's address names: the org, contest and task names,
-    then a submission's number or a version of the task, and the file's
-    path.
-    """
-
     org: str
     contest: str
     task: str
@@ -289,13 +227,9 @@ class Download:
 
 
 def _download_of(original_uri: str) -> Download:
-    """What the browser's request names, each segment decoded on its own:
-    after the task, either a submission's number and the file's path in
-    it, or `versions`, the version and the file's path in the task. A
-    segment that decodes to something holding a slash names no file and
-    no place, so it is refused, and one file has one address. Whether that
-    file is the caller's to read is the forge's question; this only reads
-    the address.
+    """Each segment is decoded on its own. A segment that decodes to
+    something holding a slash is refused, so one file has one address.
+    Whether the file is the caller's to read is the forge's question.
     """
     raw = original_uri.split("?", 1)[0]
     if not raw.startswith(DOWNLOADS):
@@ -318,10 +252,6 @@ def _download_of(original_uri: str) -> Download:
 
 @dataclass(frozen=True, slots=True)
 class WorkflowDownload:
-    """What a download of a workflow's file names: the workflow, the
-    version, or none for its draft, and the file's path in it.
-    """
-
     owner: str
     name: str
     version: str | None
@@ -329,11 +259,8 @@ class WorkflowDownload:
 
 
 def _workflow_download_of(original_uri: str) -> WorkflowDownload | None:
-    """The workflow's file the browser's request names, at
-    `workflows/<owner>/<name>/versions/<version>/<path>` or, in its draft,
-    `workflows/<owner>/<name>/draft/<path>`, or none when the address is not
-    of either shape, which a task's never is: its version is a commit's id,
-    and it has no draft. Each segment is decoded on its own, as a task's are.
+    """None when the address is not a workflow's, which a task's never is:
+    a task's version is a commit's id, and it has no draft.
     """
     raw = original_uri.split("?", 1)[0]
     if not raw.startswith(DOWNLOADS):
@@ -357,12 +284,6 @@ def _workflow_download_of(original_uri: str) -> WorkflowDownload | None:
 
 @dataclass(frozen=True, slots=True)
 class InputDownload:
-    """What a download of a shown input names: the org, contest and task
-    names, the submission's number for a run its result shows, the run's
-    entry and place for a run's input, none for a setting, the input's
-    name and the file's path below a folder.
-    """
-
     org: str
     contest: str
     task: str
@@ -374,12 +295,9 @@ class InputDownload:
 
 
 def _input_download_of(original_uri: str) -> InputDownload | None:
-    """The shown input the browser's request names, after the task at
-    `inputs/<name>[/<path>]` or `runs/<group>/<place>/inputs/<name>[/<path>]`,
-    the latter also after a submission's number, or none when the address
-    is not of those shapes, which no other download's is: a submission's
-    file is under `files/`, and a task's own under `versions/`. Each
-    segment is decoded on its own, as every download's is.
+    """None when the address is not a shown input's, which no other
+    download's is: a submission's file is under `files/`, and a task's own
+    under `versions/`.
     """
     raw = original_uri.split("?", 1)[0]
     if not raw.startswith(DOWNLOADS):
@@ -412,7 +330,6 @@ def _input_download_of(original_uri: str) -> InputDownload | None:
 
 
 def _staff_download(parts: list[str]) -> Download:
-    """An entrant's submitted file: `entrants/<uuid>/<number>/files/...`."""
     try:
         entrant = uuid.UUID(parts[4])
     except ValueError:
@@ -430,9 +347,6 @@ def _staff_download(parts: list[str]) -> Download:
 
 
 def _segment(part: str) -> str:
-    """One segment of a download's address, decoded; refused when it
-    decodes to more than one.
-    """
     decoded = unquote(part, errors="strict")
     if "/" in decoded:
         raise Forbidden(DOWNLOAD_REFUSED)

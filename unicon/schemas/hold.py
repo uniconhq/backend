@@ -14,9 +14,8 @@ class HoldRequest(BaseModel):
 
 
 class HoldState(BaseModel):
-    """Where the contest's hold stands: its `from` and `until`, a time or
-    `staff`, both null with no hold; whether it holds now; and, once staff
-    ended it early, who, by user id and username, null when the forge gives
+    """Where the contest's hold stands: its `from` and `until`, both null with
+    no hold; and, once staff ended it early, who, null when the forge gives
     none, and when."""
 
     from_: datetime | None = Field(serialization_alias="from")
