@@ -1,5 +1,5 @@
-"""The door the forge's site-wide hook pushes events through. The forge
-calls it with no session and no browser, so the signature over the body is
+"""The door the events hook pushes events through. The forge calls it
+with no session and no browser, so the signature over the body is
 what admits a request. An event let in is answered 204 at once and only
 then handed on, so the forge never waits on that work and never retries a
 push because it was slow; a failure then is only logged, and the pages it

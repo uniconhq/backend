@@ -12,9 +12,9 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends
-from forge.api import access, identity, names
+from forge.api import access, names
 from forge.api.access import Organiser
-from forge.api.errors import Forbidden, NotFound, Unavailable
+from forge.api.errors import Forbidden
 from forge.api.types import Role, Scope, ScopeKind, Session
 
 from unicon.api.deps import CurrentSession
@@ -86,30 +86,16 @@ def anywhere(at: ScopeKind = ScopeKind.ORG) -> Guard:
 
 async def _held_under(session: Session, org: str, contest: str | None = None) -> Organiser:
     """The caller as an observer of the scope, or, holding no role there, at
-    a scope in it where they hold one. Asking at the scope first means an
-    observer there costs one read.
+    a scope in it where they hold one; forge decides which.
     """
-    try:
-        return await access.organiser_at(session, Role.OBSERVER, org, contest)
-    except Forbidden:
+    held = await access.holder_at(session, org, contest)
+    if held is None:
         address = "/".join(part for part in (org, contest) if part is not None)
-        refused = Forbidden(
+        raise Forbidden(
             f"This needs a role at {address} or at something in it. Ask an admin of "
             f"{address} if you need one."
         )
-    try:
-        scope = await names.scope_at(org, contest)
-    except NotFound:
-        raise refused from None
-    held = await identity.whoami(session)
-    if held.degraded:
-        # No roles came back because the forge did not answer, not because
-        # the person holds none.
-        raise Unavailable("The server did not answer. Try again in a moment.")
-    under = next((role.scope for role in held.roles if scope.covers(role.scope)), None)
-    if under is None:
-        raise refused
-    return await access.organiser(session, under, Role.OBSERVER)
+    return held
 
 
 def _anywhere_in_org() -> Guard:

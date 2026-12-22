@@ -5,7 +5,7 @@ cannot hide one from it, and a route that changes state without a session
 is covered the day it exists. The origin is asked of forge on the first
 checked request, so an app forge was never started for can still be built.
 
-The forge's event push (`EVENTS_PATH`) is let through: a machine calls it
+The events hook's door (`EVENTS_PATH`) is let through: the forge calls it
 with no origin to claim, and a signature over the request admits it.
 """
 

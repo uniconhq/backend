@@ -119,6 +119,30 @@ async def test_a_body_whose_place_does_not_match_what_it_carries_is_refused(
         assert (await _check(client, body)).status_code == 422
 
 
+async def test_a_place_carrying_too_many_values_keys_or_leaderboards_is_refused(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    await sign_in_as(client, acme, 8)
+    many = {f"v{each}": 1 for each in range(1_001)}
+
+    bodies: list[dict[str, Any]] = [
+        {"text": "1", "where": "task", "task": {**TASK_PLACE, "values": many}},
+        {
+            "text": "1",
+            "where": "task",
+            "task": {**TASK_PLACE, "keys": {name: [1] for name in many}},
+        },
+        {
+            "text": "1",
+            "where": "leaderboard",
+            "leaderboard": {**BOARD_PLACE, "leaderboards": {name: {} for name in list(many)[:101]}},
+        },
+    ]
+
+    for body in bodies:
+        assert (await _check(client, body)).status_code == 422
+
+
 async def test_checking_a_line_needs_a_session(client: httpx.AsyncClient, acme: FakeForge) -> None:
     client.cookies.clear()
 

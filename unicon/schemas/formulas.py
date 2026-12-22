@@ -10,6 +10,11 @@ from pydantic import BaseModel, Field, model_validator
 
 from unicon.schemas.exact import Tree
 
+VALUES_BOUND = 1_000
+"""The most values or input sets a task's place carries."""
+LEADERBOARDS_BOUND = 100
+"""The most leaderboards a column's place carries."""
+
 
 class TaskPlace(BaseModel):
     """A task's value's place: `groups` besides `all`, and in `keys` each
@@ -17,10 +22,10 @@ class TaskPlace(BaseModel):
     name."""
 
     value: str
-    values: dict[str, Tree] = Field(default_factory=dict)
+    values: dict[str, Tree] = Field(default_factory=dict, max_length=VALUES_BOUND)
     groups: list[str] = Field(default_factory=list)
     columns: dict[str, ColumnKind] = Field(default_factory=dict)
-    keys: dict[str, list[Tree]] = Field(default_factory=dict)
+    keys: dict[str, list[Tree]] = Field(default_factory=dict, max_length=VALUES_BOUND)
 
 
 class LeaderboardPlace(BaseModel):
@@ -30,7 +35,9 @@ class LeaderboardPlace(BaseModel):
 
     board: str
     column: str
-    leaderboards: dict[str, dict[str, Tree]] = Field(default_factory=dict)
+    leaderboards: dict[str, dict[str, Tree]] = Field(
+        default_factory=dict, max_length=LEADERBOARDS_BOUND
+    )
     tasks: list[str] = Field(default_factory=list)
     task_values: dict[str, dict[str, Tree]] | None = None
 

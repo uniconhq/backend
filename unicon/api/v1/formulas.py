@@ -11,8 +11,10 @@ from unicon.schemas.formulas import CheckedFormula, CheckFormula
 router = APIRouter(tags=["formulas"])
 
 
+# A plain function: the check is work done here, which FastAPI then runs off
+# the event loop.
 @router.post("/formulas/check", operation_id="checkFormula", summary="Check a formula's line")
-async def check_formula(session: CurrentSession, body: CheckFormula) -> CheckedFormula:
+def check_formula(session: CurrentSession, body: CheckFormula) -> CheckedFormula:
     """Checked among the values or columns `body` carries, each problem at
     the span of the text it is about."""
     if body.task is not None:

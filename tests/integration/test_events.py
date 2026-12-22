@@ -1,5 +1,5 @@
-"""The door the forge's site-wide hook pushes events through: it checks the
-signature and the size, and needs no Origin, since the forge sends none.
+"""The door the events hook pushes events through: it checks the signature
+and the size, and needs no Origin, since the forge sends none.
 """
 
 import hashlib

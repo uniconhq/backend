@@ -466,12 +466,16 @@
         "type": "object"
       },
       "Blocker": {
-        "description": "Something that keeps a draft contest from opening. `card` is the part\nof the task to mend, or none for the task as a whole.",
+        "description": "Something that keeps a draft contest from opening. `card` is the part\nto mend: of `task`, or of the contest when `task` is none. It is none for\nthe task, or the contest's settings, as a whole.",
         "properties": {
           "card": {
             "anyOf": [
               {
-                "const": "statement",
+                "enum": [
+                  "statement",
+                  "tasks",
+                  "entry"
+                ],
                 "type": "string"
               },
               {
@@ -3771,6 +3775,7 @@
               "additionalProperties": true,
               "type": "object"
             },
+            "maxProperties": 100,
             "title": "Leaderboards",
             "type": "object"
           },
@@ -8398,6 +8403,7 @@
               "items": {},
               "type": "array"
             },
+            "maxProperties": 1000,
             "title": "Keys",
             "type": "object"
           },
@@ -8407,6 +8413,7 @@
           },
           "values": {
             "additionalProperties": true,
+            "maxProperties": 1000,
             "title": "Values",
             "type": "object"
           }
