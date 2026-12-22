@@ -23,6 +23,7 @@ from forge.api.types import ContestId, Role, ScopeKind
 from unicon.api.deps import CurrentSession
 from unicon.api.guard import PREFIX, ContestAtPath, require
 from unicon.schemas.entrants import (
+    ApproveRequest,
     Entrant,
     ExtensionRequest,
     MemberInviteRequest,
@@ -167,11 +168,21 @@ async def list_entrants(organiser: ContestObserver) -> tuple[entrants.Entrant, .
     summary="Approve a pending entrant",
     response_model=OrganisedEntrant,
 )
-async def approve(organiser: ContestManager, entrant_id: uuid.UUID) -> entrants.Entrant:
+async def approve(
+    organiser: ContestManager, entrant_id: uuid.UUID, body: ApproveRequest | None = None
+) -> entrants.Entrant:
     """Refused as `entrant_incomplete` while it has fewer members than the
-    contest asks. Its workspace starts being made at once.
+    contest asks. Its workspace starts being made at once. An entrant whose
+    extension would let it submit after hidden results were shown asks with
+    `confirmation_required` and `hiding`, as an extension does; `confirm`
+    approves it.
     """
-    return await entrants.approve(organiser, _contest(organiser), entrant_id)
+    return await entrants.approve(
+        organiser,
+        _contest(organiser),
+        entrant_id,
+        confirm=body is not None and body.confirm,
+    )
 
 
 @router.post(

@@ -13,11 +13,12 @@ and every route needs a session.
 import hashlib
 import re
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
+from forge.api import identity
 from forge.api.uploads import Door
 from forge.testing import (
     CLASSIC,
@@ -223,6 +224,43 @@ async def test_a_submit_inside_the_tasks_rate_is_refused_until_it_says(
     assert refused.json()["retry_at"] == "2026-09-26T12:00:30+00:00"
     assert refused.headers["retry-after"] == "Sat, 26 Sep 2026 12:00:30 GMT"
     assert (later.status_code, later.json()["number"]) == (201, 2)
+
+
+async def test_a_submit_and_a_slot_that_arrive_before_the_close_are_taken_however_slow_the_session(
+    client: httpx.AsyncClient,
+    entered: FakeForge,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The task closes at the contest's end, 15:00. Both arrive a second
+    # before; checking the session, a credential's refresh among it, takes
+    # them past it.
+    made = await upload(client, entered, SOURCE)
+    clock.advance(timedelta(hours=3) - timedelta(seconds=1))
+    real = identity.current
+
+    async def slow(*args: Any, **kwargs: Any) -> Any:
+        clock.advance(timedelta(seconds=30))
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(identity, "current", slow)
+
+    slot = await client.post(
+        f"{TASK}/uploads",
+        json={
+            "input": "code",
+            "filename": "other.py",
+            "size": 2,
+            "sha256": hashlib.sha256(b"x\n").hexdigest(),
+        },
+        headers=ORIGIN,
+    )
+    clock.set(datetime(2026, 9, 26, 14, 59, 59, tzinfo=UTC))
+    submitted = await client.post(SUBMISSIONS, json=_submit_body(made["id"]), headers=ORIGIN)
+
+    assert slot.status_code == 201, slot.text
+    assert submitted.status_code == 201, submitted.text
+    assert submitted.json()["submitted_at"] == "2026-09-26T14:59:59Z"
 
 
 async def test_a_submit_past_the_tasks_submissions_is_refused_with_the_limit(

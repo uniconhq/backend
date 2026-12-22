@@ -9,7 +9,30 @@ permissions:
   contents: read
 
 jobs:
+  # The backend installs forge from the checkout beside it (`../forge` in
+  # pyproject.toml, and the build context `forge` of the image), so each job
+  # that installs it checks forge out there: on a pull request at forge's
+  # branch of the same name when it has one, so a change made across both is
+  # tried together before either merges; otherwise at main.
+  forge:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+    steps:
+      - name: forge's branch of the same name, or main
+        id: ref
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          ref=main
+          if [ -n "$BRANCH" ] && git ls-remote --exit-code --heads https://github.com/uniconhq/forge "$BRANCH" > /dev/null; then
+            ref=$BRANCH
+          fi
+          echo "forge at $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: [forge]
     runs-on: ubuntu-latest
 
     services:
@@ -29,15 +52,27 @@ jobs:
       UNICON_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/postgres
       UNICON_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/postgres
 
+    defaults:
+      run:
+        working-directory: backend
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: backend
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: uniconhq/forge
+          ref: ${{ needs.forge.outputs.ref }}
+          path: forge
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           version: 0.12.13
           enable-cache: true
+          cache-dependency-glob: backend/uv.lock
 
       - run: uv sync --frozen
 
@@ -67,15 +102,24 @@ jobs:
           git diff --exit-code openapi.json
 
   image:
+    needs: [forge]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: backend
           persist-credentials: false
-      - run: docker build --tag unicon-backend:${{ github.sha }} .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: uniconhq/forge
+          ref: ${{ needs.forge.outputs.ref }}
+          path: forge
+          persist-credentials: false
+      - run: docker build --build-context forge=../forge --tag "unicon-backend:$GITHUB_SHA" .
+        working-directory: backend
 
   publish:
-    needs: [checks, image]
+    needs: [forge, checks, image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -85,6 +129,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: backend
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: uniconhq/forge
+          ref: ${{ needs.forge.outputs.ref }}
+          path: forge
           persist-credentials: false
 
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -99,7 +150,8 @@ jobs:
 
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: backend
+          build-contexts: forge=forge
           push: true
           tags: |
             ghcr.io/uniconhq/backend:main

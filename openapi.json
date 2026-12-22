@@ -245,6 +245,18 @@
         "title": "AnsweredQuestion",
         "type": "object"
       },
+      "ApproveRequest": {
+        "description": "Approving an entrant whose extension would let it submit after hidden\nresults were shown. Without `confirm` nothing changes, and the answer is\n`confirmation_required` with `hiding`.",
+        "properties": {
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "title": "ApproveRequest",
+        "type": "object"
+      },
       "Better": {
         "description": "Which way a number is better, as the program that makes it says.",
         "enum": [
@@ -12483,7 +12495,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/organise/entrants/{entrant_id}/approve": {
       "post": {
-        "description": "Refused as `entrant_incomplete` while it has fewer members than the\ncontest asks. Its workspace starts being made at once.",
+        "description": "Refused as `entrant_incomplete` while it has fewer members than the\ncontest asks. Its workspace starts being made at once. An entrant whose\nextension would let it submit after hidden results were shown asks with\n`confirmation_required` and `hiding`, as an extension does; `confirm`\napproves it.",
         "operationId": "approveEntrant",
         "parameters": [
           {
@@ -12515,6 +12527,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

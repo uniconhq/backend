@@ -296,3 +296,26 @@ async def test_an_extension_warning_reaches_the_client_and_confirmation_saves_it
     saved = await client.put(f"{one}/extension", json={**body, "confirm": True}, headers=ORIGIN)
     assert saved.status_code == 200, saved.text
     assert saved.json()["time_extension"] == 7200
+
+
+async def test_an_approval_warning_reaches_the_client_and_confirmation_approves(
+    client: httpx.AsyncClient, world: FakeForge, clock: FakeClock
+) -> None:
+    await run_contest(client, visibility="everyone")
+    entrant = (await _register_carol(client, world)).json()["id"]
+    await sign_in_as(client, world, 7)
+    one = f"{ORGANISE}/{entrant}"
+    given = await client.put(
+        f"{one}/extension", json={"seconds": 7200, "tasks": ["sum"]}, headers=ORIGIN
+    )
+    assert given.status_code == 200, given.text
+    clock.advance(timedelta(hours=3, minutes=15))
+    await sign_in_as(client, world, 7)
+
+    asked = await client.post(f"{one}/approve", headers=ORIGIN)
+    assert (asked.status_code, asked.json()["code"]) == (409, "confirmation_required")
+    assert "sum's hidden results were shown since" in asked.json()["hiding"][0]
+    assert (await client.get(ORGANISE)).json()[0]["status"] == "pending"
+    approved = await client.post(f"{one}/approve", json={"confirm": True}, headers=ORIGIN)
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"

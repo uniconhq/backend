@@ -32,7 +32,7 @@ from forge.api import submissions, tasks
 from forge.api.submissions import TextAt
 from forge.api.types import ScopeKind
 
-from unicon.api.deps import CurrentSession
+from unicon.api.deps import Arrived, CurrentSession
 from unicon.api.downloads import INPUTS, RUNS, submitted, task_downloads
 from unicon.api.guard import PREFIX, TaskAtPath
 from unicon.api.v1.contest_home import shown_files
@@ -71,7 +71,7 @@ TEXT_RESPONSES: dict[int | str, dict[str, object]] = {
     response_model=Submission,
 )
 async def create_submission(
-    session: CurrentSession, scope: TaskAtPath, body: SubmitRequest
+    arrived: Arrived, session: CurrentSession, scope: TaskAtPath, body: SubmitRequest
 ) -> submissions.Submission:
     """The new submission, its grading queued. The same `idempotency_key`
     sent again answers with the submission it made and makes nothing. A
@@ -80,7 +80,11 @@ async def create_submission(
     before anything is written.
     """
     return await submissions.submit(
-        session, tasks.task_id_of(scope), body.inputs, idempotency_key=body.idempotency_key
+        session,
+        tasks.task_id_of(scope),
+        body.inputs,
+        idempotency_key=body.idempotency_key,
+        arrived=arrived,
     )
 
 

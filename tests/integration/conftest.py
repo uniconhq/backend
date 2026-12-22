@@ -147,9 +147,11 @@ async def run_pipelines(
     each run of a later step, the classic workflow's compare, finishes
     with `verdict` and a score of 1 when that is `accepted`, else 0. A later
     step does only the runs every earlier step finished, and one left with
-    none is skipped.
+    none is skipped. Starts made in the background, a rejudge's, land
+    first.
     """
     machines = MACHINES[client]
+    await machines.setup.settle()
     while waiting := machines.waiting(pipelines):
         run = waiting[0]
         await end_run(client, run, await _written(machines, run, verdict))
@@ -222,8 +224,10 @@ STUCK = timedelta(hours=2)
 
 
 async def stuck(client: httpx.AsyncClient, clock: FakeClock) -> None:
-    """The clock moved past every clock a grading waits by, and the sweep
-    run, with whatever it starts."""
+    """Every run no machine took cancelled by the CI, as its own timeout
+    for waiting jobs does, the clock moved past every clock a grading waits
+    by, and the sweep run, with whatever it starts."""
+    MACHINES[client].forge.ci.abandon()
     clock.advance(STUCK)
     await gradings.sweep()
     await MACHINES[client].setup.settle()

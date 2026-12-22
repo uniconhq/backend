@@ -61,6 +61,14 @@ class NameRequest(BaseModel):
     name: str = Field(max_length=NAME_BOUND)
 
 
+class ApproveRequest(BaseModel):
+    """Approving an entrant whose extension would let it submit after hidden
+    results were shown. Without `confirm` nothing changes, and the answer is
+    `confirmation_required` with `hiding`."""
+
+    confirm: bool = False
+
+
 class RejectRequest(BaseModel):
     """Why, in words the entrant's members read on their own page."""
 

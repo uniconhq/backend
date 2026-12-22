@@ -23,7 +23,7 @@ from forge.api import part_uploads, tasks, uploads
 from forge.api.access import Organiser
 from forge.api.types import Role, ScopeKind
 
-from unicon.api.deps import CurrentSession
+from unicon.api.deps import Arrived, CurrentSession
 from unicon.api.guard import PREFIX, TaskAtPath, require
 from unicon.schemas.uploads import (
     FinishParts,
@@ -51,7 +51,7 @@ TaskManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.TASK)
     response_model=UploadSlot,
 )
 async def request_upload_slot(
-    session: CurrentSession, scope: TaskAtPath, body: UploadRequest
+    arrived: Arrived, session: CurrentSession, scope: TaskAtPath, body: UploadRequest
 ) -> uploads.Slot:
     """The address to send the file to, or `ready` for a file the forge
     already holds, which needs no upload at all. A path the input does not
@@ -67,6 +67,7 @@ async def request_upload_slot(
         sha256=body.sha256,
         content_type=body.content_type,
         part=body.part,
+        arrived=arrived,
     )
 
 
