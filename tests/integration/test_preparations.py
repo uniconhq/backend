@@ -9,11 +9,13 @@ import forge.api
 import httpx
 import pytest
 from fastapi import FastAPI
+from forge.api.blocks import languages
 from forge.testing import FakeAdapters, Setup
 
 from tests.integration.conftest import ORIGIN, TASK, read, starting
 
-ENVIRONMENT = {"cpp": {"version": "16"}, "python": {"packages": ["numpy"]}}
+CPP, PYTHON = (languages()[each].versions[0] for each in ("cpp", "python"))
+ENVIRONMENT = {"cpp": {"version": CPP}, "python": {"packages": ["numpy"]}}
 
 
 async def _save(client: httpx.AsyncClient) -> Any:
@@ -49,8 +51,8 @@ async def test_the_saved_environment_prepares_and_publishes_through_the_task_rou
 
     state = (await client.get(TASK)).json()
     assert state["toolchains"] == {
-        "cpp": {"name": "C++", "tool": "gcc 16", "version": "16"},
-        "python": {"name": "Python", "tool": "3.15.2", "version": None},
+        "cpp": {"name": "C++", "tool": f"gcc {CPP}", "version": CPP},
+        "python": {"name": "Python", "tool": f"{PYTHON}.2", "version": None},
     }
 
 

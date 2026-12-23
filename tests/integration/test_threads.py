@@ -22,10 +22,8 @@ from forge.testing import FakeAdapters, Setup
 
 from tests.integration.conftest import CONTEST, ORIGIN, TASK, enter, entrant_of, sign_in_as
 
-NOTE = {"title": "Welcome", "body": "Good luck."}
-
-
 KEY = "one-press-of-the-button"
+NOTE = {"title": "Welcome", "body": "Good luck.", "idempotency_key": KEY}
 
 
 async def test_an_organiser_announces_and_an_entrant_reads_the_open_ones(
@@ -33,31 +31,46 @@ async def test_an_organiser_announces_and_an_entrant_reads_the_open_ones(
 ) -> None:
     await sign_in_as(client, entered, 7)
     on_contest = await client.post(f"{CONTEST}/announcements", json=NOTE, headers=ORIGIN)
+    again = await client.post(f"{CONTEST}/announcements", json=NOTE, headers=ORIGIN)
     on_task = await client.post(
-        f"{TASK}/announcements", json={"title": "On sum", "body": "Read n first."}, headers=ORIGIN
+        f"{TASK}/announcements",
+        json={"title": "On sum", "body": "Read n first.", "idempotency_key": "press-sum"},
+        headers=ORIGIN,
     )
     old = await client.post(
-        f"{CONTEST}/announcements", json={"title": "Old", "body": "o"}, headers=ORIGIN
-    )
-    edited = await client.patch(
-        f"{CONTEST}/announcements/{on_contest.json()['number']}",
-        json={"title": "Welcome all", "body": "Good luck, all."},
+        f"{CONTEST}/announcements",
+        json={"title": "Old", "body": "o", "idempotency_key": "press-old"},
         headers=ORIGIN,
+    )
+    edit = f"{CONTEST}/announcements/{on_contest.json()['number']}"
+    seen = {"title": NOTE["title"], "body": NOTE["body"]}
+    edited = await client.patch(
+        edit,
+        json={"title": "Welcome all", "body": "Good luck, all.", "seen": seen},
+        headers=ORIGIN,
+    )
+    stale = await client.patch(
+        edit, json={"title": "Welcome", "body": "Bring a pen.", "seen": seen}, headers=ORIGIN
     )
     closed = await client.post(
         f"{CONTEST}/announcements/{old.json()['number']}/close", headers=ORIGIN
     )
     managed = await client.get(f"{CONTEST}/announcements")
     empty = await client.post(
-        f"{CONTEST}/announcements", json={"title": " ", "body": "b"}, headers=ORIGIN
+        f"{CONTEST}/announcements",
+        json={"title": " ", "body": "b", "idempotency_key": "press-empty"},
+        headers=ORIGIN,
     )
     await sign_in_as(client, entered, 20)
     home = await client.get(f"{CONTEST}/home/announcements")
     page = await client.get(f"{TASK}/page/announcements")
 
     assert on_contest.status_code == 201, on_contest.text
+    assert (again.status_code, again.json()) == (201, on_contest.json())
     assert on_task.status_code == 201, on_task.text
     assert edited.json()["title"] == "Welcome all"
+    assert (stale.status_code, stale.json()["code"]) == (409, "announcement_changed")
+    assert stale.json()["now"] == {"title": "Welcome all", "body": "Good luck, all."}
     assert closed.json()["closed"] is True
     assert [(note["title"], note["closed"]) for note in managed.json()] == [
         ("Welcome all", False),

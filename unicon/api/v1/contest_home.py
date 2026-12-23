@@ -18,7 +18,7 @@ from forge.api.contest_home import ShownInput
 from forge.api.types import ScopeKind
 
 from unicon.api.deps import CurrentSession, OptionalSession
-from unicon.api.downloads import INPUTS, RUNS, quoted, task_downloads
+from unicon.api.downloads import INPUTS, RUNS, quoted, shown_input, task_downloads
 from unicon.api.guard import PREFIX, ContestSeen, TaskAtPath, TaskSeen
 from unicon.schemas.contest_home import (
     ContestHome,
@@ -116,12 +116,7 @@ async def list_task_shown_input_files(
     """Read with exactly the rights the statement is read with. A setting
     not shown now, or one given as a number or text, is `not_found`.
     """
-    task = tasks.task_id_of(scope)
-    found = await (
-        contest_home.shown_input(session, task, name, listing=True)
-        if session is not None
-        else landing.shown_input(task, name, listing=True)
-    )
+    found = await shown_input(session, scope, name, listing=True)
     return shown_files(found, f"{task_downloads(scope)}/{INPUTS}/{quote(name, safe='')}")
 
 
@@ -137,12 +132,7 @@ async def list_task_run_input_files(
     """Read with exactly the rights the statement is read with. A run or an
     input not shown now is `not_found`.
     """
-    task = tasks.task_id_of(scope)
-    found = await (
-        contest_home.shown_input(session, task, name, group, place, listing=True)
-        if session is not None
-        else landing.shown_input(task, name, group, place, listing=True)
-    )
+    found = await shown_input(session, scope, name, group, place, listing=True)
     at = f"{task_downloads(scope)}/{RUNS}/{quote(group, safe='')}/{place}"
     return shown_files(found, f"{at}/{INPUTS}/{quote(name, safe='')}")
 

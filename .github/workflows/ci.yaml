@@ -11,28 +11,32 @@ permissions:
 jobs:
   # The backend installs forge from the checkout beside it (`../forge` in
   # pyproject.toml, and the build context `forge` of the image), so each job
-  # that installs it checks forge out there: on a pull request at forge's
-  # branch of the same name when it has one, so a change made across both is
-  # tried together before either merges; otherwise at main.
-  forge:
+  # that installs it checks forge out there, and the tests read exec's
+  # declaration from primitive-exec beside it: on a pull request each at its
+  # branch of the same name when it has one, so a change made across them is
+  # tried together before any of it merges; otherwise at main.
+  refs:
     runs-on: ubuntu-latest
     outputs:
-      ref: ${{ steps.ref.outputs.ref }}
+      forge: ${{ steps.refs.outputs.forge }}
+      primitive-exec: ${{ steps.refs.outputs.primitive-exec }}
     steps:
-      - name: forge's branch of the same name, or main
-        id: ref
+      - name: each repo's branch of the same name, or main
+        id: refs
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
-          ref=main
-          if [ -n "$BRANCH" ] && git ls-remote --exit-code --heads https://github.com/uniconhq/forge "$BRANCH" > /dev/null; then
-            ref=$BRANCH
-          fi
-          echo "forge at $ref"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          for repo in forge primitive-exec; do
+            ref=main
+            if [ -n "$BRANCH" ] && git ls-remote --exit-code --heads "https://github.com/uniconhq/$repo" "$BRANCH" > /dev/null; then
+              ref=$BRANCH
+            fi
+            echo "$repo at $ref"
+            echo "$repo=$ref" >> "$GITHUB_OUTPUT"
+          done
 
   checks:
-    needs: [forge]
+    needs: [refs]
     runs-on: ubuntu-latest
 
     services:
@@ -64,8 +68,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: uniconhq/forge
-          ref: ${{ needs.forge.outputs.ref }}
+          ref: ${{ needs.refs.outputs.forge }}
           path: forge
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: uniconhq/primitive-exec
+          ref: ${{ needs.refs.outputs.primitive-exec }}
+          path: primitive-exec
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -102,7 +112,7 @@ jobs:
           git diff --exit-code openapi.json
 
   image:
-    needs: [forge]
+    needs: [refs]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,14 +122,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: uniconhq/forge
-          ref: ${{ needs.forge.outputs.ref }}
+          ref: ${{ needs.refs.outputs.forge }}
           path: forge
           persist-credentials: false
       - run: docker build --build-context forge=../forge --tag "unicon-backend:$GITHUB_SHA" .
         working-directory: backend
 
   publish:
-    needs: [forge, checks, image]
+    needs: [refs, checks, image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -134,7 +144,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: uniconhq/forge
-          ref: ${{ needs.forge.outputs.ref }}
+          ref: ${{ needs.refs.outputs.forge }}
           path: forge
           persist-credentials: false
 

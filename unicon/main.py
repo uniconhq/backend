@@ -15,7 +15,7 @@ from forge.api.invites import fail_waiting
 from forge.api.part_uploads import reopen_finishing
 from forge.api.publications import interrupt_preparations
 
-from unicon.api import door, health
+from unicon.api import door, downloads, health
 from unicon.api.errors import register_error_handlers
 from unicon.api.middleware.origin import OriginCheck
 from unicon.api.middleware.request_log import RequestLog
@@ -39,6 +39,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(door.router)
+    app.include_router(downloads.router)
     app.include_router(v1_router)
     app.include_router(events.router)
     document = build_document(app)

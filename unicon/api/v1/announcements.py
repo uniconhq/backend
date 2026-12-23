@@ -11,7 +11,7 @@ from forge.api.access import Organiser
 from forge.api.types import Role, ScopeKind
 
 from unicon.api.guard import PREFIX, ContestSeen, TaskSeen, require
-from unicon.schemas.threads import AnnouncementRequest
+from unicon.schemas.threads import AnnouncementRequest, EditAnnouncementRequest
 
 CONTEST = PREFIX[ScopeKind.CONTEST]
 TASK = PREFIX[ScopeKind.TASK]
@@ -71,10 +71,15 @@ def router_at(kind: ScopeKind) -> APIRouter:
     )
     async def post(organiser: Manager, body: AnnouncementRequest) -> Announcement:
         """Posted as the caller. An empty or too long title or text is
-        `invalid_message`, naming which.
+        `invalid_message`, naming which. The same `idempotency_key` sent
+        again answers with the announcement it posted.
         """
         return await announcements.post(
-            organiser, organiser.scope, title=body.title, body=body.body
+            organiser,
+            organiser.scope,
+            title=body.title,
+            body=body.body,
+            idempotency_key=body.idempotency_key,
         )
 
     @router.patch(
@@ -83,10 +88,18 @@ def router_at(kind: ScopeKind) -> APIRouter:
         summary="Change an announcement's title and text",
         response_model=Announcement,
     )
-    async def edit(organiser: Manager, number: int, body: AnnouncementRequest) -> Announcement:
-        """Changed as the caller, keeping what it answers."""
+    async def edit(organiser: Manager, number: int, body: EditAnnouncementRequest) -> Announcement:
+        """Changed as the caller, keeping what it answers. One that no longer
+        says `seen` is `announcement_changed`, with the title and body it has
+        now as `now`, unless it already says what was sent.
+        """
         return await announcements.edit(
-            organiser, organiser.scope, number, title=body.title, body=body.body
+            organiser,
+            organiser.scope,
+            number,
+            title=body.title,
+            body=body.body,
+            seen=body.seen,
         )
 
     @router.post(

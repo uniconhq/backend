@@ -3,7 +3,14 @@ import hashlib
 import httpx
 from forge.testing import CLASSIC_REQUEST, FakeAdapters
 
-from tests.integration.conftest import BUILT_FILES, ORIGIN, sent_in_parts, sign_in_as
+from tests.integration.conftest import (
+    BUILT_FILES,
+    ORIGIN,
+    opened,
+    sent_in_parts,
+    sign_in_as,
+    turned_away,
+)
 
 
 async def test_an_owner_uploads_saves_replaces_removes_and_versions_files(
@@ -91,8 +98,6 @@ async def test_an_owner_uploads_saves_replaces_removes_and_versions_files(
 async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_frozen_with_by_href(
     client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
-    from forge.api.uploads import Door
-
     await sign_in_as(client, acme, 8)
     made = await client.post(
         "/api/v1/workflows", json={"owner": "bob", "name": "shipped"}, headers=ORIGIN
@@ -143,11 +148,7 @@ async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_froz
     )
     assert later.status_code == 200, later.text
 
-    async def door_to(path: str) -> httpx.Response:
-        return await client.get(
-            "/-/downloads/door",
-            headers={"X-Original-URI": f"/-/downloads/workflows/bob/shipped/versions/{path}"},
-        )
+    downloads = "/-/downloads/workflows/bob/shipped/versions"
 
     # What v1 was frozen with, not what the draft holds since.
     notes = await client.get(f"{base}/versions/v1/tree", params={"path": "notes"})
@@ -157,43 +158,31 @@ async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_froz
     ]
     [scorer] = (await client.get(f"{base}/versions/v1/tree", params={"path": "scorer"})).json()
     assert scorer["upload"]["size"] == len(content)
-    opened = await door_to("v1/scorer/main.py")
-    assert opened.status_code == 204, opened.text
-    assert opened.headers["X-Download-Disposition"] == 'attachment; filename="main.py"'
-    given = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
+    given = await opened(client, f"{downloads}/v1/scorer/main.py", "main.py")
     assert await acme.workflows.fetch(given) == content
-    spaced = await door_to("v1/notes/read%20me.txt")
-    assert spaced.status_code == 204
-    assert (
-        await acme.workflows.fetch(
-            Door(spaced.headers["X-Forgejo-Path"], spaced.headers["X-Forgejo-Authorization"])
-        )
-        == b"hello"
-    )
+    spaced = await opened(client, f"{downloads}/v1/notes/read%20me.txt", "read me.txt")
+    assert await acme.workflows.fetch(spaced) == b"hello"
 
     # Nothing but a version's own file, named as one.
     for refused in (
         "v2/scorer/main.py",
         "latest/scorer/main.py",
-        "v1/notes%2Flater.txt",
         "v1/..%2F..%2Fsecret",
         "v01/scorer/main.py",
     ):
-        assert (await door_to(refused)).status_code == 403, refused
+        assert await turned_away(client, f"{downloads}/{refused}") in (403, 404, 422), refused
 
     await sign_in_as(client, acme, 7)
     assert [
         entry["path"]
         for entry in (await client.get(f"{base}/versions/v1/tree", params={"path": "notes"})).json()
     ] == ["notes/read me.txt"]
-    assert (await door_to("v1/scorer/main.py")).status_code == 204
+    await opened(client, f"{downloads}/v1/scorer/main.py")
 
 
 async def test_whoever_may_change_a_workflow_downloads_its_drafts_files_at_the_address_named(
     client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
-    from forge.api.uploads import Door
-
     await sign_in_as(client, acme, 8)
     made = await client.post(
         "/api/v1/workflows", json={"owner": "bob", "name": "drafted"}, headers=ORIGIN
@@ -212,27 +201,15 @@ async def test_whoever_may_change_a_workflow_downloads_its_drafts_files_at_the_a
     )
     assert saved.status_code == 200, saved.text
 
-    async def door_to(path: str) -> httpx.Response:
-        return await client.get(
-            "/-/downloads/door",
-            headers={"X-Original-URI": f"/-/downloads/workflows/bob/drafted/draft/{path}"},
-        )
-
-    href = "/-/downloads/workflows/bob/drafted/draft/notes/read%20me.txt"
+    downloads = "/-/downloads/workflows/bob/drafted/draft"
+    href = f"{downloads}/notes/read%20me.txt"
     [listed] = (await client.get(f"{base}/tree", params={"path": "notes"})).json()
     assert listed["href"] == href
     assert (await client.get(f"{base}/files/notes/read me.txt")).json()["href"] == href
-    opened = await door_to("notes/read%20me.txt")
-    assert opened.status_code == 204, opened.text
-    assert opened.headers["X-Download-Disposition"] == "attachment; filename*=UTF-8''read%20me.txt"
-    given = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
-    assert await acme.workflows.fetch(given) == b"hello"
-    for refused in ("notes%2Fread%20me.txt", "..%2F..%2Fsecret", ""):
-        assert (await door_to(refused)).status_code == 403, refused
+    assert await acme.workflows.fetch(await opened(client, href, "read me.txt")) == b"hello"
+    for refused in ("..%2F..%2Fsecret", ""):
+        assert await turned_away(client, f"{downloads}/{refused}") == 422, refused
 
-    # Its draft is its writers', though anyone reads the workflow, and the
-    # refusal names no role.
+    # Its draft is its writers', though anyone reads the workflow.
     await sign_in_as(client, acme, 7)
-    stranger = await door_to("notes/read%20me.txt")
-    assert stranger.status_code == 403
-    assert "role" not in stranger.text
+    assert await turned_away(client, href) == 403

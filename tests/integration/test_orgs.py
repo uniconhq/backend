@@ -11,6 +11,9 @@ from forge.testing import FakeAdapters, OrgId, Setup, name_places
 
 from tests.integration.conftest import ACME, ORG, ORIGIN, sign_in
 
+AS_MADE = {"display_name": None, "description": "Acme"}
+"""What the org says when a test changes it, as the page read it."""
+
 
 async def test_creating_an_org_makes_it_with_the_caller_its_admin(
     client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
@@ -69,7 +72,7 @@ async def test_an_admin_changes_the_orgs_description(
 
     changed = await client.patch(
         ORG,
-        json={"description": "Acme contests", "display_name": "Acme Inc."},
+        json={"description": "Acme contests", "display_name": "Acme Inc.", "seen": AS_MADE},
         headers=ORIGIN,
     )
 
@@ -138,6 +141,29 @@ async def test_a_role_anywhere_in_the_org_reads_what_it_says_and_none_reads_noth
     assert (anonymous.status_code, anonymous.json()["code"]) == (401, "unauthenticated")
 
 
+async def test_a_change_to_an_org_someone_changed_since_is_refused_with_what_it_is_now(
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
+) -> None:
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
+    await name_places(held_setup, "acme")
+    await fake.orgs.grant_role(7, ACME, Role.ADMIN)
+    await sign_in(client, fake)
+
+    changed = await client.patch(
+        ORG, json={"display_name": "ACME", "description": "Acme", "seen": AS_MADE}, headers=ORIGIN
+    )
+    stale = await client.patch(
+        ORG, json={"display_name": "", "description": "Acme Corp", "seen": AS_MADE}, headers=ORIGIN
+    )
+    unseen = await client.patch(ORG, json={"description": "Acme Corp"}, headers=ORIGIN)
+
+    assert changed.status_code == 204, changed.text
+    assert (stale.status_code, stale.json()["code"]) == (409, "org_changed")
+    assert stale.json()["now"] == {"display_name": "ACME", "description": "Acme"}
+    assert unseen.status_code == 422
+    assert fake.state.orgs["acme"].description == "Acme"
+
+
 async def test_a_manager_may_not_change_the_org(
     client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
@@ -146,7 +172,9 @@ async def test_a_manager_may_not_change_the_org(
     await fake.orgs.grant_role(7, ACME, Role.MANAGER)
     await sign_in(client, fake)
 
-    refused = await client.patch(ORG, json={"description": "Mine now"}, headers=ORIGIN)
+    refused = await client.patch(
+        ORG, json={"description": "Mine now", "seen": AS_MADE}, headers=ORIGIN
+    )
 
     assert refused.status_code == 403
     assert refused.json()["code"] == "forbidden"
@@ -183,7 +211,9 @@ async def test_a_description_longer_than_255_characters_is_refused(
     await name_places(held_setup, "acme")
     await fake.orgs.grant_role(7, ACME, Role.ADMIN)
     await sign_in(client, fake)
-    url, body = ("/api/v1/orgs", {"name": "other"}) if method == "post" else (ORG, {})
+    url, body = (
+        ("/api/v1/orgs", {"name": "other"}) if method == "post" else (ORG, {"seen": AS_MADE})
+    )
 
     refused = await client.request(
         method.upper(), url, json={**body, "description": "x" * 256}, headers=ORIGIN
@@ -206,10 +236,14 @@ async def test_a_display_name_longer_than_100_characters_is_refused_naming_the_l
     await sign_in(client, fake)
 
     refused = await client.patch(
-        ORG, json={"description": "Acme", "display_name": "A" * 101}, headers=ORIGIN
+        ORG,
+        json={"description": "Acme", "display_name": "A" * 101, "seen": AS_MADE},
+        headers=ORIGIN,
     )
     kept = await client.patch(
-        ORG, json={"description": "Acme", "display_name": "A" * 100}, headers=ORIGIN
+        ORG,
+        json={"description": "Acme", "display_name": "A" * 100, "seen": AS_MADE},
+        headers=ORIGIN,
     )
 
     assert refused.status_code == 422

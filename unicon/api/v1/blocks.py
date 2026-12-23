@@ -22,5 +22,5 @@ async def list_blocks() -> Catalogue:
         leaderboard_leaves=list(blocks.LEADERBOARD_LEAVES),
         leaderboard_facts=list(blocks.FACTS),
         skip=blocks.SKIP,
-        languages=[Language(id=each, name=blocks.language_name(each)) for each in blocks.LANGUAGES],
+        languages=[Language(id=each, name=held.name) for each, held in blocks.languages().items()],
     )

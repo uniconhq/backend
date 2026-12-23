@@ -35,8 +35,12 @@ BELOW = {Role.ADMIN: Role.MANAGER, Role.MANAGER: Role.OBSERVER, Role.OBSERVER: N
 CAROL = {"username": "carol", "role": "observer"}
 NEW_FILE = {"encoding": "utf-8", "content": "note\n", "token": None}
 ROLLBACK = {"version": "nowhere", "token": None}
+DOWNLOADS = "/-/downloads/acme/spring/sum"
 NO_GRADING = "0192f4a4-7b7e-7000-8000-000000000001"
-NOTE = {"title": "Welcome", "body": "Good luck."}
+TEXT = {"title": "Welcome", "body": "Good luck."}
+NOTE = TEXT | {"idempotency_key": "one-press-of-the-button"}
+EDIT = TEXT | {"seen": TEXT}
+PROFILE = {"description": "Acme", "seen": {"display_name": None, "description": "Acme"}}
 COMMENT = {"body": "Yes.", "idempotency_key": "one-press-of-the-button"}
 INVITE = {"grants": "observer", "username": "carol"}
 NAME = {"name": "Adders"}
@@ -69,12 +73,18 @@ SESSION_ONLY = {
 }
 """Why no guard stands in front of a route that asks only for a session; the
 action behind it checks what the caller may do."""
-OPEN_UNDER_ORGS = {"getTaskPublicFile", "listTaskShownInputFiles", "listTaskRunInputFiles"}
+OPEN_UNDER_ORGS = {
+    "getTaskPublicFile",
+    "listTaskShownInputFiles",
+    "listTaskRunInputFiles",
+    "downloadTaskShownInput",
+    "downloadTaskRunInput",
+}
 """The routes under an org that need no session, since they answer a visitor
 what the contest makes public, and a signed-in caller what they may read."""
 
 ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
-    ("PATCH", ORG, {"description": "Acme"}, Role.ADMIN, ACME),
+    ("PATCH", ORG, PROFILE, Role.ADMIN, ACME),
     ("GET", f"{ORG}/machines", None, Role.ADMIN, ACME),
     ("POST", f"{ORG}/machines", None, Role.ADMIN, ACME),
     ("DELETE", f"{ORG}/machines/1", None, Role.ADMIN, ACME),
@@ -159,19 +169,19 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("GET", f"{TASK}/regrades/{NO_GRADING}", None, Role.MANAGER, SUM),
     ("GET", f"{CONTEST}/announcements", None, Role.OBSERVER, SPRING),
     ("POST", f"{CONTEST}/announcements", NOTE, Role.MANAGER, SPRING),
-    ("PATCH", f"{CONTEST}/announcements/1", NOTE, Role.MANAGER, SPRING),
+    ("PATCH", f"{CONTEST}/announcements/1", EDIT, Role.MANAGER, SPRING),
     ("POST", f"{CONTEST}/announcements/1/close", None, Role.MANAGER, SPRING),
     ("POST", f"{CONTEST}/announcements/1/reopen", None, Role.MANAGER, SPRING),
     ("GET", f"{TASK}/announcements", None, Role.OBSERVER, SUM),
     ("POST", f"{TASK}/announcements", NOTE, Role.MANAGER, SUM),
-    ("PATCH", f"{TASK}/announcements/1", NOTE, Role.MANAGER, SUM),
+    ("PATCH", f"{TASK}/announcements/1", EDIT, Role.MANAGER, SUM),
     ("POST", f"{TASK}/announcements/1/close", None, Role.MANAGER, SUM),
     ("POST", f"{TASK}/announcements/1/reopen", None, Role.MANAGER, SUM),
     ("GET", f"{CONTEST}/organise/questions", None, Role.OBSERVER, SPRING),
     ("POST", f"{CONTEST}/organise/questions/{ASKER}/1/replies", COMMENT, Role.MANAGER, SPRING),
     ("PUT", f"{CONTEST}/organise/questions/{ASKER}/1/answered", None, Role.MANAGER, SPRING),
     ("DELETE", f"{CONTEST}/organise/questions/{ASKER}/1/answered", None, Role.MANAGER, SPRING),
-    ("POST", f"{CONTEST}/organise/questions/{ASKER}/1/announcement", NOTE, Role.MANAGER, SPRING),
+    ("POST", f"{CONTEST}/organise/questions/{ASKER}/1/announcement", TEXT, Role.MANAGER, SPRING),
     ("GET", f"{ORG}/invites", None, Role.OBSERVER, ACME),
     ("POST", f"{ORG}/invites", INVITE, Role.MANAGER, ACME),
     ("POST", f"{ORG}/invites/{NO_GRADING}/send-again", None, Role.MANAGER, ACME),
@@ -184,6 +194,8 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("POST", f"{TASK}/invites", INVITE, Role.MANAGER, SUM),
     ("POST", f"{TASK}/invites/{NO_GRADING}/send-again", None, Role.MANAGER, SUM),
     ("POST", f"{TASK}/invites/{NO_GRADING}/withdraw", None, Role.MANAGER, SUM),
+    ("GET", f"{DOWNLOADS}/versions/{'0' * 40}/task.yaml", None, Role.OBSERVER, SUM),
+    ("GET", f"{DOWNLOADS}/entrants/{NO_GRADING}/1/files/code/main.py", None, Role.OBSERVER, SUM),
 ]
 ANY_ROLE: list[tuple[str, Scope]] = [
     (ORG, ACME),
@@ -219,12 +231,27 @@ SEEN: list[tuple[str, str, dict[str, Any] | None]] = [
     ("GET", f"{TASK}/submissions/1/text?name=log", None),
     ("GET", f"{TASK}/submissions/1/runs/all/1/inputs/input", None),
     ("GET", f"{TASK}/marks", None),
+    ("GET", f"{DOWNLOADS}/1/files/code/main.py", None),
+    ("GET", f"{DOWNLOADS}/1/runs/all/1/inputs/input", None),
 ]
 """The entrants' routes, open to anyone who sees the contest or the task."""
+SEEN_OF_TASK = [each for each in SEEN if each[1].startswith((TASK, DOWNLOADS))]
+TOLD_WITHDRAWN = {
+    f"GET {TASK}/release",
+    f"POST {TASK}/uploads",
+    f"POST {TASK}/uploads/{NO_GRADING}/complete",
+    f"POST {TASK}/submissions",
+}
+"""The routes of a task a submit goes through, which say that it is withdrawn."""
 EACH_SEEN = pytest.mark.parametrize(
     ("method", "path", "body"),
     SEEN,
     ids=[f"{method} {path.removeprefix(CONTEST)}" for method, path, _ in SEEN],
+)
+EACH_SEEN_OF_TASK = pytest.mark.parametrize(
+    ("method", "path", "body"),
+    SEEN_OF_TASK,
+    ids=[f"{method} {path.removeprefix(TASK)}" for method, path, _ in SEEN_OF_TASK],
 )
 NOT_THERE = ("There is no such contest.", "There is no such task.")
 EACH_LIST = pytest.mark.parametrize(
@@ -250,7 +277,7 @@ def test_every_route_under_an_org_is_guarded_and_in_the_table() -> None:
     under_orgs = [
         (compile_path(path)[0], route)
         for path, route in served_routes(create_app())
-        if path.startswith("/api/v1/orgs")
+        if path.startswith(("/api/v1/orgs", "/-/downloads/{org}"))
     ]
     guarded = {route.operation_id for _, route in under_orgs if _is_guarded(route)}
     tables = [(method, path) for method, path, *_ in ROUTES] + [
@@ -289,7 +316,8 @@ NO_SESSION = {
     "listPublicLeaderboards",
     "getPublicLeaderboard",
     "listBlocks",
-    "openDownloadDoor",
+    "downloadTaskShownInput",
+    "downloadTaskRunInput",
 }
 
 
@@ -390,11 +418,7 @@ async def test_a_contest_or_task_hidden_from_the_caller_answers_as_one_that_is_n
     assert hidden.json()["detail"] in NOT_THERE
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "body"),
-    [each for each in SEEN if each[1].startswith(TASK)],
-    ids=[f"{method} {path.removeprefix(TASK)}" for method, path, _ in SEEN if "/tasks/" in path],
-)
+@EACH_SEEN_OF_TASK
 async def test_a_task_not_released_yet_answers_as_one_that_is_not_there(
     client: httpx.AsyncClient,
     world: FakeAdapters,
@@ -416,6 +440,27 @@ async def test_a_task_not_released_yet_answers_as_one_that_is_not_there(
     assert waiting.json()["detail"] == NOT_THERE[1]
 
 
+@EACH_SEEN_OF_TASK
+async def test_a_withdrawn_task_answers_as_one_not_there_but_where_a_submit_is_told(
+    client: httpx.AsyncClient,
+    entered: FakeAdapters,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None,
+) -> None:
+    [settings] = [repo for repo in entered.state.repos.values() if "contest.yaml" in repo.files]
+    listed = b"- id: sum\n"
+    assert listed in settings.files["contest.yaml"]
+    settings.files["contest.yaml"] = settings.files["contest.yaml"].replace(
+        listed, listed + b"  withdrawn: true\n"
+    )
+
+    answer = await _call(client, method, path, body)
+
+    told = f"{method} {path}" in TOLD_WITHDRAWN
+    assert (answer.status_code == 404 and NOT_THERE[1] in answer.text) is not told, answer.text
+
+
 @EACH_SEEN
 async def test_a_hidden_contest_lets_in_its_organisers_and_entrants_and_shows_one_waiting_no_task(
     client: httpx.AsyncClient,
@@ -430,7 +475,11 @@ async def test_a_hidden_contest_lets_in_its_organisers_and_entrants_and_shows_on
     await register_entrant(held_setup, contest, 8)
     await register_entrant(held_setup, contest, 20, status="pending")
 
-    for user_id, turned_away in ((7, False), (8, False), (20, "/tasks/" in path)):
+    for user_id, turned_away in (
+        (7, False),
+        (8, False),
+        (20, (method, path, body) in SEEN_OF_TASK),
+    ):
         await sign_in_as(client, world, user_id)
         answer = await _call(client, method, path, body)
         refused = any(f'"detail":"{words}"' in answer.text for words in NOT_THERE)

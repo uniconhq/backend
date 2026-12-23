@@ -13,7 +13,6 @@ import httpx
 import pytest
 from forge.api import identity
 from forge.api.errors import NotReady, Unavailable
-from forge.api.uploads import Door
 from forge.testing import (
     CLASSIC,
     CLASSIC_REQUEST,
@@ -31,9 +30,11 @@ from tests.integration.conftest import (
     edit_task,
     enter,
     entrant_of,
+    opened,
     read,
     run_pipelines,
     sign_in_as,
+    turned_away,
     upload,
 )
 
@@ -42,7 +43,6 @@ KEY = "key-0001-aaaa"
 CLOSE = datetime(2026, 9, 26, 15, tzinfo=UTC)
 SUBMISSIONS = f"{TASK}/submissions"
 DOWNLOADS = "/-/downloads/acme/spring/sum"
-DOWNLOAD_DOOR = "/-/downloads/door"
 MAIN = "files/code/main.py"
 
 
@@ -108,7 +108,7 @@ async def test_a_submit_the_server_failed_counts_from_its_first_arrival_when_sen
     async def busy(*_: Any) -> None:
         raise NotReady("The server is busy right now. Try again in a moment.")
 
-    async def unanswered(*_: Any) -> None:
+    async def unanswered(*_: Any, **__: Any) -> None:
         raise Unavailable("no answer")
 
     with monkeypatch.context() as patched:
@@ -143,7 +143,7 @@ async def test_a_submission_gives_back_what_it_was_made_with_each_file_where_it_
             "language": {"files": [], "value": "python", "parts": None},
         },
     }
-    assert (await _download(client, href)).status_code == 204
+    assert await entered.workspaces.fetch(await opened(client, href, "main.py")) == SOURCE
 
 
 def _file(at: str, path: str) -> dict[str, str]:
@@ -151,23 +151,15 @@ def _file(at: str, path: str) -> dict[str, str]:
     return {"path": path, "href": f"{at}/{path}"}
 
 
-async def _download(client: httpx.AsyncClient, address: str) -> httpx.Response:
-    """What the proxy asks for a download, with the header it sends."""
-    return await client.get(DOWNLOAD_DOOR, headers={"X-Original-URI": address})
-
-
-async def test_the_download_door_opens_on_ones_own_file_and_reads_it_from_forgejo(
+async def test_ones_own_file_is_read_from_forgejo_at_the_submissions_commit(
     client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submit(client, entered)
 
-    opened = await _download(client, f"{DOWNLOADS}/1/{MAIN}")
+    door = await opened(client, f"{DOWNLOADS}/1/{MAIN}", "main.py")
 
-    assert opened.status_code == 204, opened.text
-    door = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert re.search(r"/media/files/code/main\.py\?ref=[0-9a-f]{40}$", door.path), door.path
     assert await entered.workspaces.fetch(door) == SOURCE
-    assert opened.headers["X-Download-Disposition"] == 'attachment; filename="main.py"'
 
 
 @pytest.mark.parametrize(
@@ -183,7 +175,6 @@ async def test_the_download_door_opens_on_ones_own_file_and_reads_it_from_forgej
         f"{DOWNLOADS}/1",
         "/-/downloads/acme/spring/nothing/1/files/code/main.py",
         "/-/downloads/acme/autumn/sum/1/files/code/main.py",
-        f"/-/uploads/{uuid.uuid4()}",
         f"{DOWNLOADS}/1/files/code/%FF.py",
     ],
     ids=[
@@ -197,35 +188,26 @@ async def test_the_download_door_opens_on_ones_own_file_and_reads_it_from_forgej
         "no path",
         "a task not there",
         "a contest not there",
-        "not a download",
         "not utf-8",
     ],
 )
-async def test_the_download_door_refuses_anything_else_without_saying_why(
+async def test_no_other_address_downloads_anything(
     client: httpx.AsyncClient, entered: FakeAdapters, address: str
 ) -> None:
     await _submit(client, entered)
 
-    refused = await _download(client, address)
-
-    assert refused.status_code == 403
-    assert "X-Forgejo-Authorization" not in refused.headers
+    assert await turned_away(client, address) in (307, 404, 422)
 
 
-async def test_the_download_door_opens_for_nobody_else(
+async def test_ones_own_file_is_nobody_elses_to_download(
     client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await _submit(client, entered)
     await enter(client, entered, held_setup, 8)
 
-    theirs = await _download(client, f"{DOWNLOADS}/1/{MAIN}")
+    assert await turned_away(client, f"{DOWNLOADS}/1/{MAIN}") == 404
     client.cookies.clear()
-    nobody = await _download(client, f"{DOWNLOADS}/1/{MAIN}")
-
-    assert theirs.status_code == 403
-    assert nobody.status_code == 401
-    assert "X-Forgejo-Authorization" not in theirs.headers
-    assert "X-Forgejo-Authorization" not in nobody.headers
+    assert await turned_away(client, f"{DOWNLOADS}/1/{MAIN}") == 401
 
 
 async def test_the_same_key_sent_twice_makes_one_submission(
@@ -509,28 +491,24 @@ async def test_organisers_list_and_download_an_entrants_files(
 
     await sign_in_as(client, entered, 7)
     listed = await client.get(f"{TASK}/organise/submissions/1/files", params={"entrant": entrant})
-    opened = await _download(client, address)
-    missing = await _download(client, f"{DOWNLOADS}/entrants/{entrant}/1/files/code/other.py")
+    door = await opened(client, address, "main.py")
 
     assert listed.status_code == 200, listed.text
     assert listed.json()["inputs"]["code"]["files"] == [{"path": MAIN, "href": address}]
-    assert opened.status_code == 204, opened.text
-    door = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert await entered.workspaces.fetch(door) == SOURCE
-    assert missing.status_code == 403
-
-    await sign_in_as(client, entered, 20)
-    refused = await _download(client, address)
-    assert refused.status_code == 403
 
     for bad in (
+        f"{DOWNLOADS}/entrants/{entrant}/1/files/code/other.py",
         f"{DOWNLOADS}/entrants/not-a-uuid/1/{MAIN}",
         f"{DOWNLOADS}/entrants/{entrant}/0/{MAIN}",
         f"{DOWNLOADS}/entrants/{entrant}/x/{MAIN}",
         f"{DOWNLOADS}/entrants/{entrant}/1/submission.json",
         f"{DOWNLOADS}/entrants/{entrant}/1/files/",
     ):
-        assert (await _download(client, bad)).status_code == 403
+        assert await turned_away(client, bad) in (404, 422)
+
+    await sign_in_as(client, entered, 20)
+    assert await turned_away(client, address) == 403
 
 
 IN_PARTS = (
@@ -572,13 +550,13 @@ async def test_an_input_given_in_parts_is_read_back_by_part_by_its_entrant_and_o
     entrant = await entrant_of(client)
 
     own = await client.get(f"{SUBMISSIONS}/1/files")
-    opened = await _download(client, f"{DOWNLOADS}/1/files/input/2/2.in")
+    door = await opened(client, f"{DOWNLOADS}/1/files/input/2/2.in", "2.in")
     await sign_in_as(client, entered, 7)
     organisers = await client.get(
         f"{TASK}/organise/submissions/1/files", params={"entrant": entrant}
     )
     at = f"{DOWNLOADS}/entrants/{entrant}/1"
-    organisers_opened = await _download(client, f"{at}/files/input/1/1.in")
+    organisers_door = await opened(client, f"{at}/files/input/1/1.in", "1.in")
 
     assert own.json()["inputs"]["input"] == {
         "files": [],
@@ -594,17 +572,12 @@ async def test_an_input_given_in_parts_is_read_back_by_part_by_its_entrant_and_o
         "parts": None,
     }
     assert own.json()["inputs"]["language"] == {"files": [], "value": "python", "parts": None}
-    door = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert await entered.workspaces.fetch(door) == SECOND
     assert organisers.json()["inputs"]["input"]["parts"] == {
         "1": {"files": [_file(at, "files/input/1/1.in")], "value": None},
         "2": {"files": [_file(at, "files/input/2/2.in")], "value": None},
     }
-    door = Door(
-        organisers_opened.headers["X-Forgejo-Path"],
-        organisers_opened.headers["X-Forgejo-Authorization"],
-    )
-    assert await entered.workspaces.fetch(door) == FIRST
+    assert await entered.workspaces.fetch(organisers_door) == FIRST
 
 
 @pytest.mark.parametrize("value", [1, 0, 1.0])

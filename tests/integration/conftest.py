@@ -24,6 +24,7 @@ import yaml
 from fastapi import FastAPI
 from forge.api import gradings, orgs
 from forge.api.types import Scope
+from forge.api.uploads import Door
 from forge.testing import (
     APP_URL,
     FakeAdapters,
@@ -37,6 +38,7 @@ from forge.testing import (
     start_classic,
 )
 
+from unicon.api.downloads import attachment
 from unicon.cli import main
 from unicon.main import create_app
 
@@ -449,6 +451,30 @@ async def upload(
     assert completed.status_code == 200, completed.text
     upload: dict[str, Any] = completed.json()
     return upload
+
+
+async def opened(client: httpx.AsyncClient, address: str, name: str | None = None) -> Door:
+    """Where the proxy reads the download at `address`, saved as `name`, as
+    the route's answer tells it. The proxy reads it only from a repository of
+    the kind the answer names, and says the type itself."""
+    answer = await client.get(address)
+    assert answer.status_code == 200, answer.text
+    assert answer.headers["X-Accel-Redirect"] == "@download"
+    ending = {"submission": "sub", "task": "task", "workflow": "workflow"}
+    repo = answer.headers["X-Forgejo-Path"].split("/")[5]
+    assert repo.endswith(f".{ending[answer.headers['X-Forgejo-Kind']]}")
+    assert "Content-Type" not in answer.headers
+    if name is not None:
+        assert answer.headers["X-Download-Disposition"] == attachment(name)
+    return Door(answer.headers["X-Forgejo-Path"], answer.headers["X-Forgejo-Authorization"])
+
+
+async def turned_away(client: httpx.AsyncClient, address: str) -> int:
+    """The status a download is refused with, which the proxy hides."""
+    answer = await client.get(address)
+    assert not answer.is_success, address
+    assert not {"X-Accel-Redirect", "X-Forgejo-Path", "X-Forgejo-Authorization"} & {*answer.headers}
+    return answer.status_code
 
 
 async def sent_in_parts(

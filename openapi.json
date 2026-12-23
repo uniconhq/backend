@@ -250,7 +250,30 @@
         "type": "object"
       },
       "AnnouncementRequest": {
-        "description": "An announcement's title and text, as posted or as edited.",
+        "description": "An announcement's title and text. `idempotency_key` is made once for\neach announcement, as a submit's is, so one sent again is posted once.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "title",
+          "body"
+        ],
+        "title": "AnnouncementRequest",
+        "type": "object"
+      },
+      "AnnouncementText": {
         "properties": {
           "body": {
             "title": "Body",
@@ -265,7 +288,7 @@
           "title",
           "body"
         ],
-        "title": "AnnouncementRequest",
+        "title": "AnnouncementText",
         "type": "object"
       },
       "AnsweredQuestion": {
@@ -1757,6 +1780,29 @@
           "held_back"
         ],
         "title": "Draft",
+        "type": "object"
+      },
+      "EditAnnouncementRequest": {
+        "description": "An announcement's new title and text. `seen` is the title and text the\ncaller was shown when the edit began: when they have changed since, nothing\nis written.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/AnnouncementText"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "seen"
+        ],
+        "title": "EditAnnouncementRequest",
         "type": "object"
       },
       "EnterMarkRequest": {
@@ -4447,7 +4493,7 @@
         "type": "object"
       },
       "OrgMachine": {
-        "description": "What it has is read from its showing label, none before its first\nstart.",
+        "description": "What it has is read from its showing label, none before its first\nstart and when its labels do not read, which `problem` then tells.",
         "properties": {
           "id": {
             "title": "Id",
@@ -4460,6 +4506,17 @@
           "online": {
             "title": "Online",
             "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
           },
           "spec": {
             "anyOf": [
@@ -4476,7 +4533,8 @@
           "id",
           "name",
           "online",
-          "spec"
+          "spec",
+          "problem"
         ],
         "title": "OrgMachine",
         "type": "object"
@@ -4518,6 +4576,32 @@
           "machines"
         ],
         "title": "OrgMay",
+        "type": "object"
+      },
+      "OrgProfile": {
+        "description": "An org's own fields at the git host, which its admin changes.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          }
+        },
+        "required": [
+          "display_name",
+          "description"
+        ],
+        "title": "OrgProfile",
         "type": "object"
       },
       "OrganisedEntrant": {
@@ -8964,7 +9048,7 @@
         "type": "object"
       },
       "UpdateOrg": {
-        "description": "The org's description, and its display name when given.",
+        "description": "The org's description, and its display name when given. `seen` is what\nthe caller was shown of both when the change began, as the org's read gives\nthem: when either has changed since, nothing is written.",
         "properties": {
           "description": {
             "maxLength": 255,
@@ -8981,10 +9065,14 @@
               }
             ],
             "title": "Display Name"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/OrgProfile"
           }
         },
         "required": [
-          "description"
+          "description",
+          "seen"
         ],
         "title": "UpdateOrg",
         "type": "object"
@@ -10548,6 +10636,7 @@
         ]
       },
       "patch": {
+        "description": "A profile that is no longer `seen` is `org_changed`, with the display\nname and description it has now as `now`, unless it is already what was\nsent.",
         "operationId": "updateOrg",
         "parameters": [
           {
@@ -10796,7 +10885,7 @@
         ]
       },
       "post": {
-        "description": "Posted as the caller. An empty or too long title or text is\n`invalid_message`, naming which.",
+        "description": "Posted as the caller. An empty or too long title or text is\n`invalid_message`, naming which. The same `idempotency_key` sent\nagain answers with the announcement it posted.",
         "operationId": "postContestAnnouncement",
         "parameters": [
           {
@@ -10858,7 +10947,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/announcements/{number}": {
       "patch": {
-        "description": "Changed as the caller, keeping what it answers.",
+        "description": "Changed as the caller, keeping what it answers. One that no longer\nsays `seen` is `announcement_changed`, with the title and body it has\nnow as `now`, unless it already says what was sent.",
         "operationId": "editContestAnnouncement",
         "parameters": [
           {
@@ -10893,7 +10982,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnnouncementRequest"
+                "$ref": "#/components/schemas/EditAnnouncementRequest"
               }
             }
           },
@@ -14434,7 +14523,7 @@
         ]
       },
       "post": {
-        "description": "Posted as the caller. An empty or too long title or text is\n`invalid_message`, naming which.",
+        "description": "Posted as the caller. An empty or too long title or text is\n`invalid_message`, naming which. The same `idempotency_key` sent\nagain answers with the announcement it posted.",
         "operationId": "postTaskAnnouncement",
         "parameters": [
           {
@@ -14505,7 +14594,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/announcements/{number}": {
       "patch": {
-        "description": "Changed as the caller, keeping what it answers.",
+        "description": "Changed as the caller, keeping what it answers. One that no longer\nsays `seen` is `announcement_changed`, with the title and body it has\nnow as `now`, unless it already says what was sent.",
         "operationId": "editTaskAnnouncement",
         "parameters": [
           {
@@ -14549,7 +14638,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnnouncementRequest"
+                "$ref": "#/components/schemas/EditAnnouncementRequest"
               }
             }
           },
@@ -19345,7 +19434,7 @@
     },
     "/api/v1/orgs/{org}/machines": {
       "get": {
-        "description": "Each with whether it is online and what it has, null before its first start.",
+        "description": "Each with whether it is online and what it has, null before its first start\nand when what its runner reports does not read, which `problem` then says.",
         "operationId": "listMachines",
         "parameters": [
           {

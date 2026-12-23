@@ -59,10 +59,15 @@ async def get_org(
 async def update_org(
     organiser: Annotated[Organiser, Depends(require(Role.ADMIN))], body: UpdateOrg
 ) -> Response:
+    """A profile that is no longer `seen` is `org_changed`, with the display
+    name and description it has now as `now`, unless it is already what was
+    sent.
+    """
     await orgs.update(
         organiser,
         OrgId(organiser.scope.org),
         description=body.description,
         display_name=body.display_name,
+        seen=body.seen,
     )
     return Response(status_code=NO_CONTENT)

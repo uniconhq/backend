@@ -2,21 +2,38 @@
 forge's own `Announcement`, `Question` and `PublicAnswer`.
 """
 
+from forge.api.announcements import AnnouncementText
 from pydantic import BaseModel
 
 
 class AnnouncementRequest(BaseModel):
-    """An announcement's title and text, as posted or as edited."""
+    """An announcement's title and text. `idempotency_key` is made once for
+    each announcement, as a submit's is, so one sent again is posted once.
+    """
 
+    idempotency_key: str
     title: str
     body: str
 
 
-class PublicAnswerRequest(AnnouncementRequest):
+class EditAnnouncementRequest(BaseModel):
+    """An announcement's new title and text. `seen` is the title and text the
+    caller was shown when the edit began: when they have changed since, nothing
+    is written.
+    """
+
+    title: str
+    body: str
+    seen: AnnouncementText
+
+
+class PublicAnswerRequest(BaseModel):
     """An answer made public, and whether to mark the question answered, as a
     reply's "Mark it answered" does.
     """
 
+    title: str
+    body: str
     mark: bool = True
 
 

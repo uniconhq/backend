@@ -72,6 +72,8 @@ STATUS = {
     "entrant_has_submissions": 409,
     "entrant_changed": 409,
     "mark_changed": 409,
+    "announcement_changed": 409,
+    "org_changed": 409,
     "invite_limit": 429,
     "wrong_status": 409,
     "invalid_message": 422,

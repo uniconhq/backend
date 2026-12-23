@@ -1,6 +1,6 @@
-"""A task's own files through the download door, as the proxy asks for them:
+"""A task's own files at the addresses its organisers download them by,
 `/-/downloads/<org>/<contest>/<task>/versions/<version>/<path>`. Nobody without
-a role reaching the task gets a door, and a bad address is refused without saying why.
+a role reaching the task gets one.
 """
 
 import re
@@ -10,20 +10,23 @@ import httpx
 import pytest
 from forge.api.errors import NotFound
 from forge.api.types import Role, Scope
-from forge.api.uploads import Door
 from forge.testing import FakeAdapters, Setup
 
-from tests.integration.conftest import CONTEST, ORIGIN, SUM, TASK, read, sent_in_parts, sign_in_as
+from tests.integration.conftest import (
+    CONTEST,
+    ORIGIN,
+    SUM,
+    TASK,
+    opened,
+    read,
+    sent_in_parts,
+    sign_in_as,
+    turned_away,
+)
 
-DOOR = "/-/downloads/door"
 DOWNLOADS = "/-/downloads/acme/spring/sum/versions"
 DATA = b"a test's answer, pretend it is gigabytes\n" * 64
 UPLOADED = "data/answer.bin"
-
-
-async def _download(client: httpx.AsyncClient, address: str) -> httpx.Response:
-    """What the proxy asks for a download, with the header it sends."""
-    return await client.get(DOOR, headers={"X-Original-URI": address})
 
 
 async def _version(client: httpx.AsyncClient, path: str) -> str:
@@ -60,11 +63,6 @@ async def _upload(client: httpx.AsyncClient, fake: FakeAdapters) -> None:
     assert saved.status_code == 200, saved.text
 
 
-def _door(opened: httpx.Response) -> Door:
-    assert opened.status_code == 204, opened.text
-    return Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
-
-
 async def test_an_organiser_downloads_a_typed_file_and_an_upload_at_the_version_read(
     client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
@@ -73,19 +71,16 @@ async def test_an_organiser_downloads_a_typed_file_and_an_upload_at_the_version_
     typed_at = await _version(client, "task.yaml")
     uploaded_at = await _version(client, UPLOADED)
 
-    statement = await _download(client, f"{DOWNLOADS}/{typed_at}/task.yaml")
-    upload = await _download(client, f"{DOWNLOADS}/{uploaded_at}/data/answer.bin")
+    door = await opened(client, f"{DOWNLOADS}/{typed_at}/task.yaml", "task.yaml")
+    upload = await opened(client, f"{DOWNLOADS}/{uploaded_at}/data/answer.bin", "answer.bin")
 
-    door = _door(statement)
     assert re.search(rf"/media/task\.yaml\?ref={typed_at}$", door.path), door.path
     assert await sum_task.content.fetch(door) == typed["content"].encode()
-    assert statement.headers["X-Download-Disposition"] == 'attachment; filename="task.yaml"'
     # The upload's own bytes, not the pointer its commit holds.
-    assert await sum_task.content.fetch(_door(upload)) == DATA
-    assert upload.headers["X-Download-Disposition"] == 'attachment; filename="answer.bin"'
+    assert await sum_task.content.fetch(upload) == DATA
 
 
-async def test_a_tasks_file_and_tree_entry_name_the_address_the_door_opens_and_a_contests_none(
+async def test_a_tasks_file_and_tree_entry_name_the_address_it_downloads_by_and_a_contests_none(
     client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await _write(client, "data/a b.txt", "spaced\n")
@@ -98,9 +93,7 @@ async def test_a_tasks_file_and_tree_entry_name_the_address_the_door_opens_and_a
     assert file["href"] == f"{DOWNLOADS}/{file['version']}/data/a%20b.txt"
     [entry] = entries
     assert entry["href"] == file["href"]
-    assert await sum_task.content.fetch(_door(await _download(client, entry["href"]))) == (
-        b"spaced\n"
-    )
+    assert await sum_task.content.fetch(await opened(client, entry["href"])) == b"spaced\n"
     assert {each["href"] for each in top if each["kind"] == "directory"} == {None}
     assert {each["href"] for each in contest} == {None}
     assert contest_file["href"] is None
@@ -113,11 +106,11 @@ async def test_a_download_is_the_file_as_it_was_at_the_version_named(
     first = await _version(client, "notes.txt")
     await _write(client, "notes.txt", "second\n")
 
-    then = await _download(client, f"{DOWNLOADS}/{first}/notes.txt")
+    then = await opened(client, f"{DOWNLOADS}/{first}/notes.txt")
     at = await read(client, f"{TASK}/files/notes.txt?at={first}")
 
     assert at["version"] == first
-    assert await sum_task.content.fetch(_door(then)) == b"first\n"
+    assert await sum_task.content.fetch(then) == b"first\n"
 
 
 async def test_a_listed_file_downloads_at_the_version_the_listing_names(
@@ -128,25 +121,22 @@ async def test_a_listed_file_downloads_at_the_version_the_listing_names(
     await _write(client, "data/big.txt", "saved since\n")
 
     (entry,) = listing.json()
-    then = await _download(client, f"{DOWNLOADS}/{entry['version']}/data/big.txt")
+    then = await opened(client, f"{DOWNLOADS}/{entry['version']}/data/big.txt")
 
     assert re.fullmatch(r"[0-9a-f]{40}", entry["version"]), entry
-    assert await sum_task.content.fetch(_door(then)) == b"listed\n"
+    assert await sum_task.content.fetch(then) == b"listed\n"
 
 
-async def test_each_segment_of_the_path_is_decoded_on_its_own(
+async def test_a_files_name_may_hold_spaces_and_accents(
     client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     name = "my notes é.txt"
     await _write(client, f"data/{name}", "hello\n")
     version = await _version(client, f"data/{name}")
 
-    opened = await _download(client, f"{DOWNLOADS}/{version}/data/{quote(name)}")
+    door = await opened(client, f"{DOWNLOADS}/{version}/data/{quote(name)}", name)
 
-    assert await sum_task.content.fetch(_door(opened)) == b"hello\n"
-    assert opened.headers["X-Download-Disposition"] == (
-        f"attachment; filename*=UTF-8''{quote(name, safe='')}"
-    )
+    assert await sum_task.content.fetch(door) == b"hello\n"
 
 
 @pytest.mark.parametrize(
@@ -154,19 +144,17 @@ async def test_each_segment_of_the_path_is_decoded_on_its_own(
     [SUM, Scope("acme", "spring"), Scope("acme")],
     ids=["the task", "its contest", "its org"],
 )
-async def test_an_observer_wherever_it_reaches_the_task_gets_the_door(
+async def test_an_observer_wherever_it_reaches_the_task_downloads_its_file(
     client: httpx.AsyncClient, world: FakeAdapters, scope: Scope
 ) -> None:
     version = await _version(client, "task.yaml")
     await world.orgs.grant_role(20, scope, Role.OBSERVER)
     await sign_in_as(client, world, 20)
 
-    opened = await _download(client, f"{DOWNLOADS}/{version}/task.yaml")
-
-    assert opened.status_code == 204, opened.text
+    await opened(client, f"{DOWNLOADS}/{version}/task.yaml")
 
 
-async def test_nobody_else_gets_a_door_an_entrant_included(
+async def test_nobody_else_downloads_it_an_entrant_included(
     client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await sign_in_as(client, entered, 7)
@@ -178,85 +166,72 @@ async def test_nobody_else_gets_a_door_an_entrant_included(
     await entered.orgs.grant_role(21, Scope("acme", "spring", "other"), Role.ADMIN)
 
     await sign_in_as(client, entered, 20)
-    entrant = await _download(client, address)
+    entrant = await turned_away(client, address)
     await sign_in_as(client, entered, 21)
-    elsewhere = await _download(client, address)
+    elsewhere = await turned_away(client, address)
     entered.add_user(22, "eve")
     await sign_in_as(client, entered, 22)
-    stranger = await _download(client, address)
+    stranger = await turned_away(client, address)
     client.cookies.clear()
-    nobody = await _download(client, address)
+    nobody = await turned_away(client, address)
 
-    assert [entrant.status_code, elsewhere.status_code, stranger.status_code] == [403, 403, 403]
-    assert nobody.status_code == 401
-    for refused in (entrant, elsewhere, stranger, nobody):
-        assert "X-Forgejo-Authorization" not in refused.headers
-        assert "observer" not in refused.text
+    assert [entrant, elsewhere, stranger, nobody] == [403, 403, 403, 401]
     assert entered.calls_to("media_door") == []
 
 
 @pytest.mark.parametrize(
     "address",
     [
-        "{at}/../task.yaml",
         "{at}/%2E%2E/task.yaml",
         "{at}/data//task.yaml",
         "{at}/task.yaml/",
         "{at}",
         "{at}/",
-        "{at}/%FF.txt",
         "{at}/a%3Fb",
         "main/task.yaml",
         "HEAD/task.yaml",
         "0123abc/task.yaml",
         "{upper}/task.yaml",
         "/task.yaml",
-        "{at}/data%2Fanswer.bin",
     ],
     ids=[
-        "up",
         "up encoded",
         "an empty part",
         "a trailing slash",
         "no path",
         "an empty path",
-        "not utf-8",
         "a query in a name",
         "a branch",
         "head",
         "short",
         "upper case",
         "no version",
-        "an encoded slash",
     ],
 )
-async def test_the_door_refuses_anything_else_without_saying_why(
+async def test_no_other_address_downloads_anything(
     client: httpx.AsyncClient, sum_task: FakeAdapters, address: str
 ) -> None:
     version = await _version(client, "task.yaml")
 
-    refused = await _download(
-        client, f"{DOWNLOADS}/{address.format(at=version, upper=version.upper())}"
-    )
+    at = f"{DOWNLOADS}/{address.format(at=version, upper=version.upper())}"
 
-    assert refused.status_code == 403
-    assert "X-Forgejo-Authorization" not in refused.headers
+    assert await turned_away(client, at) in (404, 422)
     assert sum_task.calls_to("media_door") == []
 
 
 async def test_a_file_or_a_version_the_task_lacks_is_forgejos_to_refuse(
     client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
-    # Nothing is read to open the door, so Forgejo refuses as it serves,
+    # Nothing of the file is read to answer, so Forgejo refuses as it serves,
     # and the proxy turns that into its own 404.
     version = await _version(client, "task.yaml")
 
-    missing = await _download(client, f"{DOWNLOADS}/{version}/nothing.txt")
-    elsewhere = await _download(client, f"{DOWNLOADS}/{'f' * 40}/task.yaml")
+    missing = await opened(client, f"{DOWNLOADS}/{version}/nothing.txt")
+    elsewhere = await opened(client, f"{DOWNLOADS}/{'f' * 40}/task.yaml")
 
-    for opened in (missing, elsewhere):
+    for door in (missing, elsewhere):
         with pytest.raises(NotFound):
-            await sum_task.content.fetch(_door(opened))
+            await sum_task.content.fetch(door)
 
 
 @pytest.mark.parametrize(
@@ -265,16 +240,12 @@ async def test_a_file_or_a_version_the_task_lacks_is_forgejos_to_refuse(
         "/-/downloads/acme/spring/nothing/versions/{at}/task.yaml",
         "/-/downloads/acme/autumn/sum/versions/{at}/task.yaml",
         "/-/downloads/acme/spring/sum/version/{at}/task.yaml",
-        "/-/downloads/acme/spring%2Fsum/sum/versions/{at}/task.yaml",
     ],
-    ids=["a task not there", "a contest not there", "not the word", "an encoded slash"],
+    ids=["a task not there", "a contest not there", "not the word"],
 )
-async def test_the_door_refuses_a_place_that_is_not_there(
+async def test_a_place_that_is_not_there_is_refused(
     client: httpx.AsyncClient, sum_task: FakeAdapters, address: str
 ) -> None:
     version = await _version(client, "task.yaml")
 
-    refused = await _download(client, address.format(at=version))
-
-    assert refused.status_code == 403
-    assert "X-Forgejo-Authorization" not in refused.headers
+    assert await turned_away(client, address.format(at=version)) in (404, 422)

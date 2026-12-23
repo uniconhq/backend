@@ -27,7 +27,13 @@ async def test_an_admin_adds_lists_and_removes_a_machine(
     assert body["command"].endswith("--owner org-acme") and body["token"]
 
     listed = await client.get(MACHINES)
-    assert listed.json() == [{"id": body["id"], "name": LAB, "online": False, "spec": None}]
+    machine = {"id": body["id"], "name": LAB, "online": False, "spec": None, "problem": None}
+    assert listed.json() == [machine]
+
+    fake.ci.declare(body["id"], ["mem-1gb"])
+    [unread] = (await client.get(MACHINES)).json()
+    assert (unread["online"], unread["spec"]) == (True, None)
+    assert unread["problem"].startswith("This machine's labels do not say what it has")
 
     again = await client.post(MACHINES, json={"name": LAB.upper()}, headers=ORIGIN)
     assert again.status_code == 409

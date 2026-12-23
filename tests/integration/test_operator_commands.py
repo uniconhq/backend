@@ -27,7 +27,9 @@ async def test_create_org_makes_a_ready_org_its_admin_can_administer(
     assert 8 in org.roles[(ACME, Role.ADMIN)]
 
     await sign_in_as(client, fake, 8)
-    changed = await client.patch(ORG, json={"description": "Ours"}, headers=ORIGIN)
+    seen = (await client.get(ORG)).json()
+    seen = {"display_name": seen["display_name"], "description": seen["description"]}
+    changed = await client.patch(ORG, json={"description": "Ours", "seen": seen}, headers=ORIGIN)
     assert changed.status_code == 204
 
 

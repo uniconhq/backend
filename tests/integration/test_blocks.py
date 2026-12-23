@@ -63,21 +63,8 @@ async def test_a_visitor_reads_every_block_once_with_its_forms(
         "compiled",
     ]
     assert answer.json()["skip"] == "skip"
-    assert [each["id"] for each in answer.json()["languages"]] == [
-        "c",
-        "cpp",
-        "java",
-        "python",
-        "javascript",
-        "typescript",
-        "kotlin",
-        "csharp",
-        "rust",
-        "r",
-        "ruby",
-        "ipynb",
-    ]
-    assert answer.json()["languages"][1] == {"id": "cpp", "name": "C++"}
+    assert {"id": "cpp", "name": "C++"} in answer.json()["languages"]
+    assert {"id": "ipynb", "name": "Jupyter notebook"} in answer.json()["languages"]
     exec_inputs = found["exec"]["forms"][0]["inputs"]
     assert {name: each["kind"] for name, each in exec_inputs.items()} == {
         "program": "path",

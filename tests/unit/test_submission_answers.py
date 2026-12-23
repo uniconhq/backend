@@ -13,8 +13,7 @@ from forge.api.submissions import GradingStatus, Result, SubmissionState, ValueS
 from forge.api.submissions import SubmittedFiles as SubmittedFilesRecord
 from forge.api.types import TaskId
 
-from unicon.api.door import attachment
-from unicon.api.downloads import submitted
+from unicon.api.downloads import attachment, submitted
 from unicon.schemas.submissions import OrganisedResult, SubmittedFiles
 from unicon.schemas.submissions import Result as ResultAnswer
 
