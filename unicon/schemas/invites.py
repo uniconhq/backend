@@ -22,7 +22,7 @@ class InviteRequest(BaseModel):
     members, never here.
     """
 
-    grants: Literal["admin", "manager", "observer", "contestant"]
+    grants: Literal["admin", "manager", "observer", "entrant"]
     username: str | None = None
     email: str | None = None
     days: int | None = Field(default=None, ge=1, le=LONGEST_DAYS)
@@ -45,7 +45,7 @@ class OpenInviteRequest(BaseModel):
 
 class Invite(BaseModel):
     """An invite: the title of the contest it is at or under, null at an org;
-    what it grants, a place in a contest (`contestant`), a member's place in
+    what it grants, a place in a contest (`entrant`), a member's place in
     an entrant (`member`) or an organiser role; and what became of its mail:
     `waiting`, `sent`, `failed`, or `off` where the deployment sends no mail.
     `may_change` says whether the caller may send it again or withdraw it.

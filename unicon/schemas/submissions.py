@@ -1,6 +1,6 @@
 """What the submission routes take and answer with. A submitted number is the
 text of its plain decimal digits, `2.5`, never a JSON number. A submission
-comes back carrying only what the task's `show` lets its contestant see now.
+comes back carrying only what the task's `show` lets its entrant see now.
 """
 
 import uuid
@@ -23,7 +23,7 @@ has closed for everyone, and while its results are released. Each shows its
 own list once it has come, so a release before the deadline shows
 `after_release`'s and not `after_deadline`'s."""
 Value = str | bool
-"""A value a contestant gives: text, a number as its exact decimal digits, or
+"""A value an entrant gives: text, a number as its exact decimal digits, or
 true or false. A number travels as its digits both ways, so one of 30
 significant digits is never read into a float."""
 
@@ -121,7 +121,7 @@ class RunValue(BaseModel):
     """One value of a task's scoring as its reader sees it: its `number`,
     null when it is missing, waiting or text; its `text`, null when it is a
     number, missing or waiting, or an outcome; whether it is `waiting` for
-    staff, which an entrant reads as "being checked", told only once the
+    organisers, which an entrant reads as "being checked", told only once the
     runs it waits on are shown; and whether it is `self_reported`, reading a
     column the entrant could set. Organisers also read the first moment
     `show` lists it under, null when never, what it read, and, for a value
@@ -169,14 +169,14 @@ class Scored(BaseModel):
 
 
 class Result(Scored):
-    """The attempt of a submission's grading that counts, as its contestant
+    """The attempt of a submission's grading that counts, as its entrant
     sees it: the latest that finished with a result, as the leaderboards
     count it, so a regrade under way, a failure or a cancel leaves the
     result as it was, and while none has, the latest. Its status is in the
-    contestant's words: `delayed` while it has no result and its grading
+    entrant's words: `delayed` while it has no result and its grading
     failed on the platform's side; organisers read the grading's own status
     in the gradings routes. A `delayed` one is tried again once by itself,
-    and then waits for staff, who grade it again or end it: then it is
+    and then waits for a manager, who grades it again or ends it: then it is
     `cancelled`, with `reason`, the sentence they gave. A delayed one is
     graded again only while its entrant's submissions with a result, those
     waiting that are not delayed, and the delayed ones made before it are
@@ -202,7 +202,7 @@ class Result(Scored):
 
 class OrganisedResult(Scored):
     """A submission's grading as organisers read it beside the grading
-    itself: the payload its contestant reads, with everything filled in as
+    itself: the payload its entrant reads, with everything filled in as
     once the task has revealed. `status` is the grading's own, as in the
     gradings routes.
     """
@@ -212,7 +212,7 @@ class OrganisedResult(Scored):
 
 
 class Numbered(BaseModel):
-    """A submission's number among its row's and when it was taken."""
+    """A submission's number among its entrant's and when it was taken."""
 
     number: int
     submitted_at: datetime
@@ -231,7 +231,7 @@ class OrganisedSubmission(Numbered):
 
 
 class ShowPreviewRequest(BaseModel):
-    """A staff preview of a draft `show`: the draft, as `scoring.show` in
+    """An organisers' preview of a draft `show`: the draft, as `scoring.show` in
     `task.yaml` holds it, and the moment to read it at."""
 
     show: dict[str, Any]
@@ -240,7 +240,7 @@ class ShowPreviewRequest(BaseModel):
 
 class ShowPreview(BaseModel):
     """What an entrant would be shown at `moment` of a made-up graded
-    submission under the draft (`result`). `hidden` counts the runs staff
+    submission under the draft (`result`). `hidden` counts the runs organisers
     read that the entrant would not be shown, which no entrant is told.
     """
 

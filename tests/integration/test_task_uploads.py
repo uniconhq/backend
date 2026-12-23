@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 from forge.api.types import Role
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 
 from tests.integration.conftest import (
     CONTEST,
@@ -29,9 +29,9 @@ PARTS = f"{TASK}/organise/part-uploads"
 
 
 async def _uploaded(
-    client: httpx.AsyncClient, forge: FakeForge, path: str = PATH, content: bytes = DATA
+    client: httpx.AsyncClient, fake: FakeAdapters, path: str = PATH, content: bytes = DATA
 ) -> str:
-    return await sent_in_parts(client, forge, PARTS, path, content)
+    return await sent_in_parts(client, fake, PARTS, path, content)
 
 
 async def _save(client: httpx.AsyncClient, *changes: dict[str, Any]) -> httpx.Response:
@@ -39,7 +39,7 @@ async def _save(client: httpx.AsyncClient, *changes: dict[str, Any]) -> httpx.Re
 
 
 async def test_an_organisers_upload_is_saved_into_the_task_and_read_as_an_upload(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     upload = await _uploaded(client, sum_task)
 
@@ -60,7 +60,7 @@ async def test_an_organisers_upload_is_saved_into_the_task_and_read_as_an_upload
 
 
 async def test_an_upload_saved_again_replaces_the_one_before(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     first = await _uploaded(client, sum_task)
     await _save(client, {"path": PATH, "upload": first, "token": None})
@@ -77,7 +77,7 @@ async def test_an_upload_saved_again_replaces_the_one_before(
 
 
 async def test_a_save_of_an_upload_while_the_contest_runs_asks_and_is_confirmed(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await run_contest(client)
     upload = await _uploaded(client, sum_task)
@@ -92,7 +92,7 @@ async def test_a_save_of_an_upload_while_the_contest_runs_asks_and_is_confirmed(
 
 
 async def test_a_save_naming_an_upload_that_is_not_for_it_is_refused_at_its_path(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     upload = await _uploaded(client, sum_task)
 
@@ -107,7 +107,7 @@ async def test_a_save_naming_an_upload_that_is_not_for_it_is_refused_at_its_path
 
 
 async def test_an_upload_whose_bytes_are_not_stored_yet_is_refused(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     started = await client.post(
         PARTS, json={"path": PATH, "size": len(DATA), "sha256": DIGEST}, headers=ORIGIN
@@ -120,7 +120,7 @@ async def test_an_upload_whose_bytes_are_not_stored_yet_is_refused(
 
 
 async def test_a_change_gives_content_or_an_upload_and_never_both(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     upload = str(uuid.uuid4())
 
@@ -132,7 +132,7 @@ async def test_a_change_gives_content_or_an_upload_and_never_both(
 
 
 async def test_a_contests_file_takes_no_upload(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     upload = await _uploaded(client, sum_task)
 
@@ -150,7 +150,7 @@ async def test_a_contests_file_takes_no_upload(
 
 
 async def test_an_upload_to_a_path_that_leaves_the_task_or_with_a_bad_digest_is_refused(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     leaves = await client.post(
         PARTS, json={"path": "../x.bin", "size": 1, "sha256": DIGEST}, headers=ORIGIN
@@ -164,7 +164,7 @@ async def test_an_upload_to_a_path_that_leaves_the_task_or_with_a_bad_digest_is_
 
 
 async def test_an_observer_starts_no_upload_and_saves_none(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await world.orgs.grant_role(20, SUM, Role.OBSERVER)
     await sign_in_as(client, world, 20)
@@ -179,7 +179,7 @@ async def test_an_observer_starts_no_upload_and_saves_none(
 
 
 async def test_an_organisers_upload_needs_a_session(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     client.cookies.clear()
 

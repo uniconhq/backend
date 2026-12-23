@@ -29,13 +29,13 @@ def check_formula(_session: CurrentSession, body: CheckFormula) -> CheckedFormul
         )
     else:
         assert body.leaderboard is not None
-        board = body.leaderboard
+        place = body.leaderboard
         found = formulas.check_column_formula(
             body.text,
-            board=board.board,
-            column=board.column,
-            leaderboards=board.leaderboards,
-            tasks=board.tasks,
-            task_values=board.task_values,
+            leaderboard=place.leaderboard,
+            column=place.column,
+            leaderboards=place.leaderboards,
+            tasks=place.tasks,
+            task_values=place.task_values,
         )
     return CheckedFormula.of(found)

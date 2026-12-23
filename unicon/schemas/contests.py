@@ -1,5 +1,5 @@
 """What the contest and task routes take and answer with. A task's timeline
-goes out as the forge's own `Timeline` says it, its numbers exactly.
+goes out as forge's own `Timeline` says it, its numbers exactly.
 """
 
 from datetime import datetime
@@ -53,8 +53,8 @@ class CreateTask(BaseModel):
 
 
 class ResultsAction(BaseModel):
-    """One staff action on a task's results. `by_name` is null when the
-    forge does not say.
+    """One manager's action on a task's results. `by_name` is null when
+    Forgejo does not say.
     """
 
     action: Literal["released", "hidden_again"]

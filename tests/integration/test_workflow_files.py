@@ -1,13 +1,13 @@
 import hashlib
 
 import httpx
-from forge.testing import CLASSIC_REQUEST, FakeForge
+from forge.testing import CLASSIC_REQUEST, FakeAdapters
 
 from tests.integration.conftest import BUILT_FILES, ORIGIN, sent_in_parts, sign_in_as
 
 
 async def test_an_owner_uploads_saves_replaces_removes_and_versions_files(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in_as(client, acme, 8)
     made = await client.post(
@@ -89,7 +89,7 @@ async def test_an_owner_uploads_saves_replaces_removes_and_versions_files(
 
 
 async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_frozen_with_by_href(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     from forge.api.uploads import Door
 
@@ -160,13 +160,13 @@ async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_froz
     opened = await door_to("v1/scorer/main.py")
     assert opened.status_code == 204, opened.text
     assert opened.headers["X-Download-Disposition"] == 'attachment; filename="main.py"'
-    given = Door(opened.headers["X-Forge-Path"], opened.headers["X-Forge-Authorization"])
+    given = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert await acme.workflows.fetch(given) == content
     spaced = await door_to("v1/notes/read%20me.txt")
     assert spaced.status_code == 204
     assert (
         await acme.workflows.fetch(
-            Door(spaced.headers["X-Forge-Path"], spaced.headers["X-Forge-Authorization"])
+            Door(spaced.headers["X-Forgejo-Path"], spaced.headers["X-Forgejo-Authorization"])
         )
         == b"hello"
     )
@@ -190,7 +190,7 @@ async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_froz
 
 
 async def test_whoever_may_change_a_workflow_downloads_its_drafts_files_at_the_address_named(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     from forge.api.uploads import Door
 
@@ -225,7 +225,7 @@ async def test_whoever_may_change_a_workflow_downloads_its_drafts_files_at_the_a
     opened = await door_to("notes/read%20me.txt")
     assert opened.status_code == 204, opened.text
     assert opened.headers["X-Download-Disposition"] == "attachment; filename*=UTF-8''read%20me.txt"
-    given = Door(opened.headers["X-Forge-Path"], opened.headers["X-Forge-Authorization"])
+    given = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert await acme.workflows.fetch(given) == b"hello"
     for refused in ("notes%2Fread%20me.txt", "..%2F..%2Fsecret", ""):
         assert (await door_to(refused)).status_code == 403, refused

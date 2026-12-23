@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 import yaml
-from forge.testing import FakeForge, request_text
+from forge.testing import FakeAdapters, request_text
 
 from tests.integration.conftest import (
     ORIGIN,
@@ -81,7 +81,7 @@ async def _publish_public(client: httpx.AsyncClient, *, show: str = STARTER_SHOW
 
 
 @pytest.fixture
-async def public(client: httpx.AsyncClient, world: FakeForge) -> FakeForge:
+async def public(client: httpx.AsyncClient, world: FakeAdapters) -> FakeAdapters:
     """acme/spring running for everyone, with sum published with its public
     files, read by a visitor with no session.
     """
@@ -92,7 +92,7 @@ async def public(client: httpx.AsyncClient, world: FakeForge) -> FakeForge:
 
 
 async def test_a_visitor_reads_a_picture_as_its_bytes_typed_by_its_ending(
-    client: httpx.AsyncClient, public: FakeForge
+    client: httpx.AsyncClient, public: FakeAdapters
 ) -> None:
     found = await client.get(f"{PUBLIC}/figure.png")
 
@@ -105,7 +105,7 @@ async def test_a_visitor_reads_a_picture_as_its_bytes_typed_by_its_ending(
 
 
 async def test_a_picture_is_asked_again_each_time_and_answered_unchanged_when_it_is(
-    client: httpx.AsyncClient, public: FakeForge
+    client: httpx.AsyncClient, public: FakeAdapters
 ) -> None:
     first = await client.get(f"{PUBLIC}/figure.png")
     tag = first.headers["etag"]
@@ -128,7 +128,7 @@ async def test_a_picture_is_asked_again_each_time_and_answered_unchanged_when_it
     ],
 )
 async def test_each_file_is_typed_by_its_ending_and_anything_else_is_bytes(
-    client: httpx.AsyncClient, public: FakeForge, path: str, kind: str
+    client: httpx.AsyncClient, public: FakeAdapters, path: str, kind: str
 ) -> None:
     found = await client.get(f"{PUBLIC}/{path}")
 
@@ -138,7 +138,7 @@ async def test_each_file_is_typed_by_its_ending_and_anything_else_is_bytes(
 
 
 async def test_an_svg_opened_on_its_own_runs_no_script(
-    client: httpx.AsyncClient, public: FakeForge
+    client: httpx.AsyncClient, public: FakeAdapters
 ) -> None:
     found = await client.get(f"{PUBLIC}/diagram.svg")
 
@@ -153,7 +153,7 @@ async def test_an_svg_opened_on_its_own_runs_no_script(
     ["missing.png", "data", "%2E%2E/task.yaml", "%2E%2E/tests/1.in", "a//b.png", ""],
 )
 async def test_a_path_outside_public_or_not_there_is_not_found_and_says_nothing_more(
-    client: httpx.AsyncClient, public: FakeForge, path: str
+    client: httpx.AsyncClient, public: FakeAdapters, path: str
 ) -> None:
     found = await client.get(f"{PUBLIC}/{path}")
 
@@ -165,7 +165,7 @@ async def test_a_path_outside_public_or_not_there_is_not_found_and_says_nothing_
 
 
 async def test_a_file_under_public_is_served_with_the_statement_whatever_show_lists(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     # `public/` is served with the statement, so a task showing
     # nothing at all serves its pictures before any submission.
@@ -181,7 +181,7 @@ async def test_a_file_under_public_is_served_with_the_statement_whatever_show_li
 
 
 async def test_a_contest_for_the_signed_in_shows_its_files_to_them_and_not_to_a_visitor(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await run_contest(client, visibility="signed-in")
     await _publish_public(client)
@@ -196,7 +196,7 @@ async def test_a_contest_for_the_signed_in_shows_its_files_to_them_and_not_to_a_
 
 
 async def test_a_hidden_contests_files_are_its_organisers_and_not_a_strangers(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await run_contest(client, visibility="hidden")
     await _publish_public(client)
@@ -210,7 +210,7 @@ async def test_a_hidden_contests_files_are_its_organisers_and_not_a_strangers(
 
 
 async def test_an_organiser_reads_the_files_of_a_task_not_yet_released(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await _publish_public(client)
 
@@ -225,7 +225,7 @@ async def test_an_organiser_reads_the_files_of_a_task_not_yet_released(
 
 
 async def test_an_organiser_reads_a_picture_as_the_draft_holds_it_and_a_visitor_as_published(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await run_contest(client, visibility="everyone")
     await _publish_public(client)
@@ -245,7 +245,7 @@ async def test_an_organiser_reads_a_picture_as_the_draft_holds_it_and_a_visitor_
 
 
 async def test_a_cookie_whose_session_is_gone_reads_as_a_visitor(
-    client: httpx.AsyncClient, public: FakeForge
+    client: httpx.AsyncClient, public: FakeAdapters
 ) -> None:
     client.cookies.set(SESSION_COOKIE, "not-a-session")
 
@@ -255,7 +255,7 @@ async def test_a_cookie_whose_session_is_gone_reads_as_a_visitor(
 
 
 async def test_a_file_larger_than_a_page_is_served_is_refused_with_its_limit(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await run_contest(client, visibility="everyone")
     repo = world.state.repos[("acme", "spring.sum.task")]
@@ -271,7 +271,7 @@ async def test_a_file_larger_than_a_page_is_served_is_refused_with_its_limit(
 
 
 async def test_a_task_that_is_not_there_is_not_found(
-    client: httpx.AsyncClient, public: FakeForge
+    client: httpx.AsyncClient, public: FakeAdapters
 ) -> None:
     found = await client.get("/api/v1/orgs/acme/contests/spring/tasks/nothing/public/figure.png")
 

@@ -1,4 +1,4 @@
-"""Announcements and clarifications over HTTP, the forge's push telling the
+"""Announcements and questions over HTTP, Forgejo's push telling the
 streams what it changed, and the stream itself, which writes each nudge as an
 event named by its kind with the id as its data.
 """
@@ -18,7 +18,7 @@ from forge.api import live as forge_live
 from forge.api.errors import Unavailable
 from forge.api.events import EVENTS_PATH
 from forge.api.live import Nudge, NudgeKind
-from forge.testing import FakeForge, Setup
+from forge.testing import FakeAdapters, Setup
 
 from tests.integration.conftest import CONTEST, ORIGIN, TASK, enter, entrant_of, sign_in_as
 
@@ -28,8 +28,8 @@ NOTE = {"title": "Welcome", "body": "Good luck."}
 KEY = "one-press-of-the-button"
 
 
-async def test_an_organiser_announces_and_a_contestant_reads_the_open_ones(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_an_organiser_announces_and_an_entrant_reads_the_open_ones(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await sign_in_as(client, entered, 7)
     on_contest = await client.post(f"{CONTEST}/announcements", json=NOTE, headers=ORIGIN)
@@ -76,8 +76,8 @@ async def test_an_organiser_announces_and_a_contestant_reads_the_open_ones(
 
 
 @pytest.mark.parametrize("place", [CONTEST, TASK], ids=["contest", "task"])
-async def test_an_organiser_reopens_a_closed_announcement_and_contestants_see_it_again(
-    client: httpx.AsyncClient, entered: FakeForge, place: str
+async def test_an_organiser_reopens_a_closed_announcement_and_entrants_see_it_again(
+    client: httpx.AsyncClient, entered: FakeAdapters, place: str
 ) -> None:
     await sign_in_as(client, entered, 7)
     posted = await client.post(f"{place}/announcements", json=NOTE, headers=ORIGIN)
@@ -105,7 +105,7 @@ async def test_an_organiser_reopens_a_closed_announcement_and_contestants_see_it
 
 
 async def test_a_question_is_asked_answered_followed_up_and_answered_publicly(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     desk = "entrant." + (await entrant_of(client)).replace("-", "")
     asked = await client.post(
@@ -119,15 +119,15 @@ async def test_a_question_is_asked_answered_followed_up_and_answered_publicly(
         headers=ORIGIN,
     )
     number = asked.json()["number"]
-    question = f"{CONTEST}/clarifications/{desk}/{number}"
+    question = f"{CONTEST}/organise/questions/{desk}/{number}"
     await sign_in_as(client, entered, 7)
-    inbox = await client.get("/api/v1/orgs/acme/clarifications")
+    inbox = await client.get("/api/v1/orgs/acme/questions")
     replied = await client.post(
         f"{question}/replies", json={"body": "Up to 10^5.", "idempotency_key": KEY}, headers=ORIGIN
     )
     marked = await client.put(f"{question}/answered", headers=ORIGIN)
-    answered_inbox = await client.get("/api/v1/orgs/acme/clarifications")
-    everything = await client.get(f"{CONTEST}/clarifications")
+    answered_inbox = await client.get("/api/v1/orgs/acme/questions")
+    everything = await client.get(f"{CONTEST}/organise/questions")
     unmarked = await client.delete(f"{question}/answered", headers=ORIGIN)
     await client.put(f"{question}/answered", headers=ORIGIN)
     public = await client.post(
@@ -180,8 +180,8 @@ async def test_a_question_is_asked_answered_followed_up_and_answered_publicly(
     assert (shown["title"], shown["answers_question"], shown["answers"]) == ("On n", True, None)
 
 
-async def test_only_an_approved_contestant_asks(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_only_an_approved_entrant_asks(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await sign_in_as(client, entered, 8)
 
@@ -197,7 +197,7 @@ async def test_only_an_approved_contestant_asks(
 
 
 async def test_a_signed_push_is_answered_and_then_publishes_the_thread_it_names(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     entrant = await entrant_of(client)
     secret = held_setup.settings.event_secret.get_secret_value()
@@ -207,7 +207,7 @@ async def test_a_signed_push_is_answered_and_then_publishes_the_thread_it_names(
                 "name": f"spring.entrant.{entrant.replace('-', '')}.desk",
                 "owner": {"login": "acme"},
             },
-            "issue": {"number": 1, "labels": [{"name": "clarification"}]},
+            "issue": {"number": 1, "labels": [{"name": "question"}]},
         }
     ).encode()
     signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
@@ -224,7 +224,7 @@ async def test_a_signed_push_is_answered_and_then_publishes_the_thread_it_names(
 
     assert answered.status_code == 204
     [nudge] = [json.loads(payload) for payload in heard]
-    assert (nudge["kind"], nudge["entrant"]) == ("clarification", entrant)
+    assert (nudge["kind"], nudge["entrant"]) == ("question", entrant)
     assert "user" not in nudge
 
 
@@ -235,7 +235,7 @@ async def test_the_stream_needs_a_session(client: httpx.AsyncClient) -> None:
 
 
 async def test_the_stream_writes_each_nudge_as_an_event_named_by_its_kind(
-    client: httpx.AsyncClient, entered: FakeForge, monkeypatch: pytest.MonkeyPatch
+    client: httpx.AsyncClient, entered: FakeAdapters, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def nudges(_session: uuid.UUID) -> AsyncIterator[Nudge | None]:
         yield None
@@ -258,8 +258,8 @@ async def test_the_stream_writes_each_nudge_as_an_event_named_by_its_kind(
     )
 
 
-async def test_a_contestant_entered_later_reads_the_announcements_too(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+async def test_an_entrant_entered_later_reads_the_announcements_too(
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await sign_in_as(client, entered, 7)
     await client.post(f"{CONTEST}/announcements", json=NOTE, headers=ORIGIN)
@@ -272,20 +272,20 @@ async def test_a_contestant_entered_later_reads_the_announcements_too(
 
 
 async def test_a_stream_forge_refuses_is_an_error_answer_and_never_a_200(
-    client: httpx.AsyncClient, entered: FakeForge, monkeypatch: pytest.MonkeyPatch
+    client: httpx.AsyncClient, entered: FakeAdapters, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     refused = AsyncMock()
-    refused.__anext__.side_effect = Unavailable("The forge did not answer.")
+    refused.__anext__.side_effect = Unavailable("Forgejo did not answer.")
     monkeypatch.setattr(forge_live, "stream", Mock(return_value=refused))
 
     answered = await client.get("/api/v1/live")
 
-    assert (answered.status_code, answered.json()["code"]) == (503, "forge_unavailable")
+    assert (answered.status_code, answered.json()["code"]) == (503, "forgejo_unavailable")
 
 
 async def test_a_push_whose_publish_fails_is_answered_and_the_failure_logged(
     client: httpx.AsyncClient,
-    entered: FakeForge,
+    entered: FakeAdapters,
     held_setup: Setup,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -310,14 +310,14 @@ async def test_a_push_whose_publish_fails_is_answered_and_the_failure_logged(
 
 
 async def test_a_reply_can_mark_the_question_answered_and_sent_again_is_posted_once(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     desk = "entrant." + (await entrant_of(client)).replace("-", "")
     question = {"title": "Input size?", "body": "How big is n?", "idempotency_key": KEY}
     asked = await client.post(f"{CONTEST}/questions", json=question, headers=ORIGIN)
     again = await client.post(f"{CONTEST}/questions", json=question, headers=ORIGIN)
     await sign_in_as(client, entered, 7)
-    replies = f"{CONTEST}/clarifications/{desk}/{asked.json()['number']}/replies"
+    replies = f"{CONTEST}/organise/questions/{desk}/{asked.json()['number']}/replies"
     reply = {"body": "Up to 10^5.", "idempotency_key": KEY, "mark": True}
     await client.post(replies, json=reply, headers=ORIGIN)
     replied = await client.post(replies, json=reply, headers=ORIGIN)

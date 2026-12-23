@@ -96,8 +96,8 @@ mine = APIRouter(prefix="/me/invites", tags=["invites"])
     response_model=list[Invite],
 )
 async def list_my_invites(session: CurrentSession) -> tuple[invites.Invite, ...]:
-    """Pending ones, lapsed ones flagged, including any sent to an address the
-    forge has confirmed is theirs.
+    """Pending ones, expired ones flagged, including any sent to an address
+    Forgejo has confirmed is theirs.
     """
     return await invites.mine(session)
 

@@ -10,7 +10,7 @@ import httpx
 import pytest
 from forge.api import publications
 from forge.api.types import PublicationId, VersionId
-from forge.testing import FakeForge, Setup
+from forge.testing import FakeAdapters, Setup
 
 from tests.integration.conftest import CONTEST, ORG, ORIGIN, TASK, publish, read, sign_in
 
@@ -19,7 +19,7 @@ FORM = f"{TASK}/workflow-form"
 
 
 async def test_a_task_is_made_and_listed(
-    client: httpx.AsyncClient, acme: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, acme: FakeAdapters, held_setup: Setup
 ) -> None:
     await sign_in(client, acme)
     await client.post(f"{ORG}/contests", json={"name": "spring"}, headers=ORIGIN)
@@ -35,7 +35,7 @@ async def test_a_task_is_made_and_listed(
 
 
 async def test_a_new_task_is_an_unsaved_draft_with_nothing_wrong(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     state = await client.get(TASK)
 
@@ -51,7 +51,7 @@ async def test_a_new_task_is_an_unsaved_draft_with_nothing_wrong(
 
 
 async def test_a_tasks_state_says_what_the_caller_may_do_and_what_a_picture_may_be(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     body = (await client.get(TASK)).json()
 
@@ -71,7 +71,7 @@ async def test_a_tasks_state_says_what_the_caller_may_do_and_what_a_picture_may_
 
 
 async def test_a_task_in_a_contest_that_is_not_there_is_not_found(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in(client, acme)
 
@@ -84,7 +84,7 @@ async def test_a_task_in_a_contest_that_is_not_there_is_not_found(
 
 
 async def test_the_contests_tasks_stand_with_their_publication_and_timeline(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     unsaved = await client.get(STANDINGS)
     await publish(client)
@@ -109,7 +109,7 @@ async def test_the_contests_tasks_stand_with_their_publication_and_timeline(
 
 
 async def test_a_tasks_entry_sets_its_timeline_and_a_failed_save_shows_its_errors(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await publish(client)
     settings = await read(client, f"{CONTEST}/files/contest.yaml")
@@ -144,7 +144,7 @@ async def test_a_tasks_entry_sets_its_timeline_and_a_failed_save_shows_its_error
 
 
 async def test_settings_that_do_not_read_are_told_with_their_errors(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     [settings] = [repo for repo in sum_task.state.repos.values() if "contest.yaml" in repo.files]
     settings.files["contest.yaml"] = b"name: Spring\nstart: soon\n"
@@ -157,7 +157,7 @@ async def test_settings_that_do_not_read_are_told_with_their_errors(
 
 
 async def test_the_workflow_form_gives_the_inputs_of_the_workflow_the_task_names(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     form = await client.get(FORM)
 
@@ -204,7 +204,7 @@ async def test_the_workflow_form_gives_the_inputs_of_the_workflow_the_task_names
 
 
 async def test_the_workflow_form_gives_the_words_of_a_value_reading_an_outcome(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     task = await read(client, f"{TASK}/request")
     first = {"block": "first", "from": {"runs": "all"}}
@@ -223,7 +223,7 @@ async def test_the_workflow_form_gives_the_words_of_a_value_reading_an_outcome(
 
 
 async def test_a_task_naming_no_workflow_gets_a_form_saying_why(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     task = await read(client, f"{TASK}/request")
     del task["request"]["workflow"]
@@ -241,8 +241,8 @@ async def test_a_task_naming_no_workflow_gets_a_form_saying_why(
     assert form.json()["problem"]
 
 
-async def test_a_contestant_is_told_no_standings_and_reads_no_form(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_an_entrant_is_told_no_standings_and_reads_no_form(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     standings = await client.get(STANDINGS)
     refused = await client.get(FORM)
@@ -252,7 +252,7 @@ async def test_a_contestant_is_told_no_standings_and_reads_no_form(
 
 
 async def test_a_refused_publication_lists_each_check_that_refused_it(
-    client: httpx.AsyncClient, sum_task: FakeForge, monkeypatch: pytest.MonkeyPatch
+    client: httpx.AsyncClient, sum_task: FakeAdapters, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runs = (
         publications.CheckRun(

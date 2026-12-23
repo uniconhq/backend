@@ -1,5 +1,5 @@
 """What the workflow routes take and answer with. A workflow goes out as
-`<owner>/<name>`, never by its id at the forge, which is built from an org's
+`<owner>/<name>`, never by its id at Forgejo, which is built from an org's
 key.
 """
 

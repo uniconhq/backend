@@ -5,7 +5,7 @@ organiser's list of the task's gradings marks the new attempt `automatic`.
 
 import httpx
 import pytest
-from forge.testing import APP_URL, FORGE_URL, FakeClock, FakeForge, Settings
+from forge.testing import APP_URL, FORGEJO_URL, FakeAdapters, FakeClock, Settings
 
 from tests.integration.conftest import ORIGIN, TASK, sign_in_as, stuck, upload
 
@@ -17,13 +17,13 @@ def settings(migrated_database_url: str) -> Settings:
     return Settings.for_tests(
         database_url=migrated_database_url,
         public_url=APP_URL,
-        forge_public_url=FORGE_URL,
+        forgejo_public_url=FORGEJO_URL,
         retry_failed=True,
     )
 
 
 async def test_the_sweep_retries_a_stuck_grading_and_the_list_says_the_platform_did(
-    client: httpx.AsyncClient, entered: FakeForge, clock: FakeClock
+    client: httpx.AsyncClient, entered: FakeAdapters, clock: FakeClock
 ) -> None:
     made = await upload(client, entered, SOURCE)
     submitted = await client.post(

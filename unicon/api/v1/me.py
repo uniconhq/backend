@@ -62,7 +62,7 @@ async def revoke_all_my_sessions(session: CurrentSession) -> Response:
 @router.post(
     "/deactivate",
     operation_id="deactivateMe",
-    summary="Deactivate the account at the forge",
+    summary="Deactivate the account at Forgejo",
     status_code=NO_CONTENT,
 )
 async def deactivate_me(session: CurrentSession) -> Response:
@@ -71,7 +71,7 @@ async def deactivate_me(session: CurrentSession) -> Response:
 
 
 @router.delete(
-    "", operation_id="deleteMe", summary="Delete the account at the forge", status_code=NO_CONTENT
+    "", operation_id="deleteMe", summary="Delete the account at Forgejo", status_code=NO_CONTENT
 )
 async def delete_me(session: CurrentSession) -> Response:
     await account.delete(session)

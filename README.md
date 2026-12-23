@@ -25,7 +25,7 @@ uv run unicon api             # http://localhost:8000
 
 [`.env.example`](.env.example) points at the `deploy` dev stack's services.
 Every `UNICON_*` setting is read by forge, not by this repo.
-`UNICON_FORGE=fake` runs against forge's in-memory fake instead of a git host.
+`UNICON_GIT_HOST=fake` runs against forge's in-memory fake instead of a git host.
 
 `unicon create-org` and `unicon create-account` are operator commands. Run
 `uv run unicon --help` to see them.

@@ -6,8 +6,8 @@ from pydantic import BaseModel
 
 
 class Marks(BaseModel):
-    """The marks the caller's row holds on a task, frozen after the row's close
-    on the task.
+    """The marks the caller's entrant holds on a task, frozen after the entrant's
+    close on the task.
     """
 
     numbers: list[int]

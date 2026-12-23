@@ -1,5 +1,5 @@
 """What the upload routes take and answer with. A file goes from the browser
-straight into the forge's large-file store through the upload door.
+straight into Forgejo's large-file store through the upload door.
 """
 
 import uuid
@@ -9,11 +9,11 @@ from pydantic import BaseModel, Field
 
 
 class UploadRequest(BaseModel):
-    """One file to upload for the task's contestant input `input`: where it
+    """One file to upload for the task's entrant input `input`: where it
     goes under the input, one name for a file input and a path of names for
     a folder input.
 
-    The digest is what the forge checks the bytes against as they arrive, so
+    The digest is what Forgejo checks the bytes against as they arrive, so
     a file that changed between being read and being sent is refused there
     rather than committed.
     """
@@ -27,7 +27,7 @@ class UploadRequest(BaseModel):
 
 
 UploadSlot = Slot
-"""A slot, the forge's own record."""
+"""A slot, forge's own record."""
 
 
 class Upload(BaseModel):

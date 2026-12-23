@@ -1,5 +1,5 @@
 """An organiser's view of and controls over a task's gradings, its regrades,
-its grading queue and an entrant's submission as staff read it, and the
+its grading queue and an entrant's submission as organisers read it, and the
 contest's gradings as one feed.
 
 A grading is named by its id under its task's prefix, which is where the
@@ -38,7 +38,7 @@ from unicon.schemas.gradings import (
     EnterMarkRequest,
     FeedEntry,
     Grading,
-    QueueRow,
+    QueuedEntrant,
     RegradeSummary,
     Rejudged,
     RunRegradeSummary,
@@ -85,7 +85,7 @@ async def list_gradings(
 @router.get(
     "/gradings/queue",
     operation_id="getTaskQueueDepth",
-    summary="How many gradings the task has, and how many wait for a machine or for staff",
+    summary="How many gradings the task has, and how many wait for a machine or for a manager",
 )
 async def get_task_queue_depth(organiser: TaskObserver) -> gradings.QueueDepth:
     """As a contest's, for one task."""
@@ -96,17 +96,17 @@ async def get_task_queue_depth(organiser: TaskObserver) -> gradings.QueueDepth:
 @router.get(
     "/organise/submissions/{number}",
     operation_id="getOrganisedSubmission",
-    summary="A row's submission scored, with everything its row is not shown yet",
+    summary="An entrant's submission scored, with everything they are not shown yet",
     response_model=OrganisedSubmission,
 )
 async def get_organised_submission(
     organiser: TaskObserver,
     number: Number,
-    entrant: Annotated[uuid.UUID, Query(description="The entrant whose row it is")],
+    entrant: Annotated[uuid.UUID, Query(description="The entrant whose submission it is")],
 ) -> submissions.Submission:
-    """A row with no submission of that number is `not_found`."""
-    row = EntrantOwner(entrant)
-    return await submissions.organised(organiser, tasks.task_id_of(organiser.scope), row, number)
+    """An entrant with no submission of that number is `not_found`."""
+    task = tasks.task_id_of(organiser.scope)
+    return await submissions.organised(organiser, task, EntrantOwner(entrant), number)
 
 
 @router.get(
@@ -118,10 +118,10 @@ async def get_organised_submission(
 async def list_organised_submission_files(
     organiser: TaskObserver,
     number: Number,
-    entrant: Annotated[uuid.UUID, Query(description="The entrant whose row it is")],
+    entrant: Annotated[uuid.UUID, Query(description="The entrant whose submission it is")],
 ) -> submissions.SubmittedFiles:
     """Each file by its path in the submission and its address at the
-    download door. A row with no such submission is `not_found`.
+    download door. An entrant with no such submission is `not_found`.
     """
     task = tasks.task_id_of(organiser.scope)
     found = await submissions.organised_files(organiser, task, EntrantOwner(entrant), number)
@@ -132,7 +132,7 @@ async def list_organised_submission_files(
 @router.get(
     "/organise/submissions/{number}/texts/{output}/{name}",
     operation_id="readOrganisedSubmissionText",
-    summary="A text a row's submission names, as organisers read it",
+    summary="A text an entrant's submission names, as organisers read it",
     response_class=Response,
     responses=TEXT_RESPONSES,
 )
@@ -141,7 +141,7 @@ async def read_organised_submission_text(
     number: Number,
     output: Output,
     name: TextName,
-    entrant: Annotated[uuid.UUID, Query(description="The entrant whose row it is")],
+    entrant: Annotated[uuid.UUID, Query(description="The entrant whose submission it is")],
 ) -> Response:
     """A text the submission's result names. Any other is `not_found`."""
     found = await submissions.read_organised_text(
@@ -153,14 +153,14 @@ async def read_organised_submission_text(
 @router.post(
     "/organise/submissions/{number}/entries",
     operation_id="enterMark",
-    summary="Enter a mark for one of a row's submission's entered values",
+    summary="Enter a mark for one of an entrant's submission's entered values",
     response_model=EnteredMark,
 )
 async def enter_mark(
     organiser: TaskManager,
     number: Number,
     body: EnterMarkRequest,
-    entrant: Annotated[uuid.UUID, Query(description="The entrant whose row it is")],
+    entrant: Annotated[uuid.UUID, Query(description="The entrant whose submission it is")],
 ) -> entries.Entered:
     """Null or "" clears it. Every mark is kept, the latest counts, and a
     regrade never touches one. A value the task's live version gives no
@@ -182,19 +182,19 @@ async def enter_mark(
 @router.get(
     "/organise/queue",
     operation_id="readGradingQueue",
-    summary="The task's grading queue: each closed row's submissions its cells counted",
-    response_model=list[QueueRow],
+    summary="The task's grading queue: each entrant it closed for, with their counted submissions",
+    response_model=list[QueuedEntrant],
 )
 async def read_grading_queue(organiser: TaskObserver) -> list[dict[str, Any]]:
-    """Each row the task has closed for, its extension included, with the
+    """Each entrant the task has closed for, their extension included, with the
     submissions a cell of any leaderboard counted. A caller with a role at
-    the task alone is listed only the cells that read this task alone. A
-    row with nothing counted is left out.
+    the task alone is listed only the cells that read this task alone. An
+    entrant with nothing counted is left out.
     """
     rows = await entries.queue(organiser, tasks.task_id_of(organiser.scope))
     return [
         {
-            "row": {"entrant": row.owner.entrant_id, "name": row.name},
+            "entrant": {"id": row.owner.entrant_id, "name": row.name},
             "closed_at": row.closed_at,
             "submissions": [
                 {
@@ -222,7 +222,7 @@ async def cancel_grading(
     organiser: TaskManager, grading: uuid.UUID, body: CancelRequest
 ) -> gradings.GradingRecord:
     """For when a regrade would only repeat the fault. `cancel_reason` is
-    the sentence its contestant reads, and the grading keeps its `error`. A
+    the sentence its entrant reads, and the grading keeps its `error`. A
     grading that is not a system error is `wrong_status`, and an earlier
     attempt of a submission graded again `conflict`, since the latest is
     the one to cancel.
@@ -240,7 +240,7 @@ async def retry_grading(organiser: TaskManager, grading: uuid.UUID) -> gradings.
     """The new attempt, queued, against the publication the old one graded
     against; the old one is kept as it was. Without room under the task's
     most submissions it ends `over_limit`, as the grading's `retry_limit`
-    says beforehand. One that is not finished, or a submission staff
+    says beforehand. One that is not finished, or a submission a manager
     cancelled, is `wrong_status`; an earlier attempt of a submission graded
     again is `conflict`, since the latest is the one to retry.
     """
@@ -346,7 +346,7 @@ async def list_contest_gradings(
 @feed.get(
     "/gradings/queue",
     operation_id="getContestQueueDepth",
-    summary="How many of the contest's gradings wait for a machine or for staff",
+    summary="How many of the contest's gradings wait for a machine or for a manager",
 )
 async def get_contest_queue_depth(organiser: InContest) -> gradings.QueueDepth:
     """Counted when asked, over the contest's tasks the caller observes.
@@ -364,7 +364,7 @@ async def get_contest_queue_depth(organiser: InContest) -> gradings.QueueDepth:
     response_model=list[RegradeSummary],
 )
 async def list_contest_regrades(organiser: InContest) -> list[dict[str, Any]]:
-    """A staff rejudge or the regrade a save that changed how the task
+    """A manager's rejudge or the regrade a save that changed how the task
     grades started, until a newer regrade of the task replaces it or a
     manager of the task dismisses it. Each summary's `id` reads its
     gradings on the feed, `?regrade=<id>`.
@@ -410,7 +410,7 @@ async def read_run_regrade(organiser: TaskManager, regrade: uuid.UUID) -> dict[s
         "changed": [
             {
                 "grading": each.grading,
-                "row": {"entrant": each.owner.entrant_id, "name": each.name},
+                "entrant": {"id": each.owner.entrant_id, "name": each.name},
                 "number": each.number,
                 "values": each.values,
             }
@@ -431,7 +431,7 @@ def _diff(leaderboard: regrades.LeaderboardDiff) -> dict[str, Any]:
         "sort": sort_of(leaderboard.sort),
         "rows": [
             {
-                "row": {"entrant": row.owner.entrant_id, "name": row.name},
+                "entrant": {"id": row.owner.entrant_id, "name": row.name},
                 "place_before": row.place_before,
                 "place_after": row.place_after,
                 "cells": [

@@ -11,7 +11,7 @@ import pytest
 from forge.api.errors import NotFound
 from forge.api.types import Role, Scope
 from forge.api.uploads import Door
-from forge.testing import FakeForge, Setup
+from forge.testing import FakeAdapters, Setup
 
 from tests.integration.conftest import CONTEST, ORIGIN, SUM, TASK, read, sent_in_parts, sign_in_as
 
@@ -47,11 +47,11 @@ async def _write(client: httpx.AsyncClient, path: str, content: str) -> None:
     assert written.status_code == 200, written.text
 
 
-async def _upload(client: httpx.AsyncClient, forge: FakeForge) -> None:
+async def _upload(client: httpx.AsyncClient, fake: FakeAdapters) -> None:
     """DATA uploaded into the task at UPLOADED and saved, the way the
     organiser's browser does it.
     """
-    upload = await sent_in_parts(client, forge, f"{TASK}/organise/part-uploads", UPLOADED, DATA)
+    upload = await sent_in_parts(client, fake, f"{TASK}/organise/part-uploads", UPLOADED, DATA)
     saved = await client.post(
         f"{TASK}/save",
         json={"changes": [{"path": UPLOADED, "upload": upload, "token": None}]},
@@ -62,11 +62,11 @@ async def _upload(client: httpx.AsyncClient, forge: FakeForge) -> None:
 
 def _door(opened: httpx.Response) -> Door:
     assert opened.status_code == 204, opened.text
-    return Door(opened.headers["X-Forge-Path"], opened.headers["X-Forge-Authorization"])
+    return Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
 
 
 async def test_an_organiser_downloads_a_typed_file_and_an_upload_at_the_version_read(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await _upload(client, sum_task)
     typed = await read(client, f"{TASK}/files/task.yaml")
@@ -86,7 +86,7 @@ async def test_an_organiser_downloads_a_typed_file_and_an_upload_at_the_version_
 
 
 async def test_a_tasks_file_and_tree_entry_name_the_address_the_door_opens_and_a_contests_none(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await _write(client, "data/a b.txt", "spaced\n")
     file = await read(client, f"{TASK}/files/data/a b.txt")
@@ -107,7 +107,7 @@ async def test_a_tasks_file_and_tree_entry_name_the_address_the_door_opens_and_a
 
 
 async def test_a_download_is_the_file_as_it_was_at_the_version_named(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await _write(client, "notes.txt", "first\n")
     first = await _version(client, "notes.txt")
@@ -121,7 +121,7 @@ async def test_a_download_is_the_file_as_it_was_at_the_version_named(
 
 
 async def test_a_listed_file_downloads_at_the_version_the_listing_names(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await _write(client, "data/big.txt", "listed\n")
     listing = await client.get(f"{TASK}/tree", params={"path": "data"})
@@ -135,7 +135,7 @@ async def test_a_listed_file_downloads_at_the_version_the_listing_names(
 
 
 async def test_each_segment_of_the_path_is_decoded_on_its_own(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     name = "my notes é.txt"
     await _write(client, f"data/{name}", "hello\n")
@@ -155,7 +155,7 @@ async def test_each_segment_of_the_path_is_decoded_on_its_own(
     ids=["the task", "its contest", "its org"],
 )
 async def test_an_observer_wherever_it_reaches_the_task_gets_the_door(
-    client: httpx.AsyncClient, world: FakeForge, scope: Scope
+    client: httpx.AsyncClient, world: FakeAdapters, scope: Scope
 ) -> None:
     version = await _version(client, "task.yaml")
     await world.orgs.grant_role(20, scope, Role.OBSERVER)
@@ -167,7 +167,7 @@ async def test_an_observer_wherever_it_reaches_the_task_gets_the_door(
 
 
 async def test_nobody_else_gets_a_door_an_entrant_included(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await sign_in_as(client, entered, 7)
     version = await _version(client, "task.yaml")
@@ -190,7 +190,7 @@ async def test_nobody_else_gets_a_door_an_entrant_included(
     assert [entrant.status_code, elsewhere.status_code, stranger.status_code] == [403, 403, 403]
     assert nobody.status_code == 401
     for refused in (entrant, elsewhere, stranger, nobody):
-        assert "X-Forge-Authorization" not in refused.headers
+        assert "X-Forgejo-Authorization" not in refused.headers
         assert "observer" not in refused.text
     assert entered.calls_to("media_door") == []
 
@@ -231,7 +231,7 @@ async def test_nobody_else_gets_a_door_an_entrant_included(
     ],
 )
 async def test_the_door_refuses_anything_else_without_saying_why(
-    client: httpx.AsyncClient, sum_task: FakeForge, address: str
+    client: httpx.AsyncClient, sum_task: FakeAdapters, address: str
 ) -> None:
     version = await _version(client, "task.yaml")
 
@@ -240,14 +240,14 @@ async def test_the_door_refuses_anything_else_without_saying_why(
     )
 
     assert refused.status_code == 403
-    assert "X-Forge-Authorization" not in refused.headers
+    assert "X-Forgejo-Authorization" not in refused.headers
     assert sum_task.calls_to("media_door") == []
 
 
-async def test_a_file_or_a_version_the_task_lacks_is_the_forges_to_refuse(
-    client: httpx.AsyncClient, sum_task: FakeForge
+async def test_a_file_or_a_version_the_task_lacks_is_forgejos_to_refuse(
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
-    # Nothing is read to open the door, so the forge refuses as it serves,
+    # Nothing is read to open the door, so Forgejo refuses as it serves,
     # and the proxy turns that into its own 404.
     version = await _version(client, "task.yaml")
 
@@ -270,11 +270,11 @@ async def test_a_file_or_a_version_the_task_lacks_is_the_forges_to_refuse(
     ids=["a task not there", "a contest not there", "not the word", "an encoded slash"],
 )
 async def test_the_door_refuses_a_place_that_is_not_there(
-    client: httpx.AsyncClient, sum_task: FakeForge, address: str
+    client: httpx.AsyncClient, sum_task: FakeAdapters, address: str
 ) -> None:
     version = await _version(client, "task.yaml")
 
     refused = await _download(client, address.format(at=version))
 
     assert refused.status_code == 403
-    assert "X-Forge-Authorization" not in refused.headers
+    assert "X-Forgejo-Authorization" not in refused.headers

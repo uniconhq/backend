@@ -1,4 +1,4 @@
-"""A contestant's submissions through the routes: a submit answered with the
+"""An entrant's submissions through the routes: a submit answered with the
 new submission and its queued grading, the same key sent twice making one
 submission, and the refusals a submit meets, each with its code.
 """
@@ -17,8 +17,8 @@ from forge.testing import (
     CLASSIC,
     CLASSIC_REQUEST,
     AsUser,
+    FakeAdapters,
     FakeClock,
-    FakeForge,
     Setup,
     workflow_files,
 )
@@ -55,14 +55,14 @@ def _submit_body(*uploads: str, key: str = KEY) -> dict[str, Any]:
 
 
 async def _submit(
-    client: httpx.AsyncClient, forge: FakeForge, key: str = KEY, content: bytes = SOURCE
+    client: httpx.AsyncClient, fake: FakeAdapters, key: str = KEY, content: bytes = SOURCE
 ) -> httpx.Response:
-    made = await upload(client, forge, content)
+    made = await upload(client, fake, content)
     return await client.post(SUBMISSIONS, json=_submit_body(made["id"], key=key), headers=ORIGIN)
 
 
 async def test_a_submit_answers_with_its_queued_grading_and_reads_back(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     submitted = await _submit(client, entered)
     listed = await client.get(SUBMISSIONS)
@@ -92,7 +92,7 @@ async def test_a_submit_answers_with_its_queued_grading_and_reads_back(
 
 
 async def test_a_submission_gives_back_what_it_was_made_with_each_file_where_it_downloads(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submit(client, entered)
 
@@ -119,15 +119,15 @@ async def _download(client: httpx.AsyncClient, address: str) -> httpx.Response:
     return await client.get(DOWNLOAD_DOOR, headers={"X-Original-URI": address})
 
 
-async def test_the_download_door_opens_on_ones_own_file_and_reads_it_from_the_forge(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_the_download_door_opens_on_ones_own_file_and_reads_it_from_forgejo(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submit(client, entered)
 
     opened = await _download(client, f"{DOWNLOADS}/1/{MAIN}")
 
     assert opened.status_code == 204, opened.text
-    door = Door(opened.headers["X-Forge-Path"], opened.headers["X-Forge-Authorization"])
+    door = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert re.search(r"/media/files/code/main\.py\?ref=[0-9a-f]{40}$", door.path), door.path
     assert await entered.workspaces.fetch(door) == SOURCE
     assert opened.headers["X-Download-Disposition"] == 'attachment; filename="main.py"'
@@ -165,18 +165,18 @@ async def test_the_download_door_opens_on_ones_own_file_and_reads_it_from_the_fo
     ],
 )
 async def test_the_download_door_refuses_anything_else_without_saying_why(
-    client: httpx.AsyncClient, entered: FakeForge, address: str
+    client: httpx.AsyncClient, entered: FakeAdapters, address: str
 ) -> None:
     await _submit(client, entered)
 
     refused = await _download(client, address)
 
     assert refused.status_code == 403
-    assert "X-Forge-Authorization" not in refused.headers
+    assert "X-Forgejo-Authorization" not in refused.headers
 
 
 async def test_the_download_door_opens_for_nobody_else(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await _submit(client, entered)
     await enter(client, entered, held_setup, 8)
@@ -187,12 +187,12 @@ async def test_the_download_door_opens_for_nobody_else(
 
     assert theirs.status_code == 403
     assert nobody.status_code == 401
-    assert "X-Forge-Authorization" not in theirs.headers
-    assert "X-Forge-Authorization" not in nobody.headers
+    assert "X-Forgejo-Authorization" not in theirs.headers
+    assert "X-Forgejo-Authorization" not in nobody.headers
 
 
 async def test_the_same_key_sent_twice_makes_one_submission(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     first = await _submit(client, entered)
     again = await _submit(client, entered)
@@ -204,7 +204,7 @@ async def test_the_same_key_sent_twice_makes_one_submission(
 
 
 async def test_a_submit_inside_the_tasks_rate_is_refused_until_it_says(
-    client: httpx.AsyncClient, entered: FakeForge, clock: FakeClock
+    client: httpx.AsyncClient, entered: FakeAdapters, clock: FakeClock
 ) -> None:
     await _submit(client, entered)
 
@@ -221,7 +221,7 @@ async def test_a_submit_inside_the_tasks_rate_is_refused_until_it_says(
 
 async def test_a_submit_and_a_slot_that_arrive_before_the_close_are_taken_however_slow_the_session(
     client: httpx.AsyncClient,
-    entered: FakeForge,
+    entered: FakeAdapters,
     clock: FakeClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -257,7 +257,7 @@ async def test_a_submit_and_a_slot_that_arrive_before_the_close_are_taken_howeve
 
 
 async def test_a_submit_past_the_tasks_submissions_is_refused_with_the_limit(
-    client: httpx.AsyncClient, entered: FakeForge, clock: FakeClock
+    client: httpx.AsyncClient, entered: FakeAdapters, clock: FakeClock
 ) -> None:
     await sign_in_as(client, entered, 7)
     await edit_task(client, "scoring:", "submissions: {max: 1}\nscoring:")
@@ -272,7 +272,7 @@ async def test_a_submit_past_the_tasks_submissions_is_refused_with_the_limit(
 
 
 async def test_a_submit_with_a_key_that_is_not_one_is_refused(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     refused = await _submit(client, entered, key="short")
 
@@ -280,7 +280,7 @@ async def test_a_submit_with_a_key_that_is_not_one_is_refused(
 
 
 async def test_an_upload_that_is_not_checked_is_not_ready(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     slot = await client.post(
         f"{TASK}/uploads",
@@ -301,7 +301,7 @@ async def test_an_upload_that_is_not_checked_is_not_ready(
 
 
 async def test_inputs_that_do_not_fit_the_task_are_refused_at_their_input(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     made = await upload(client, entered, SOURCE)
     body = _submit_body(made["id"])
@@ -327,14 +327,14 @@ TUNABLE = workflow_files(
 """Classic with one more number input, which the task makes the entrant's."""
 
 
-async def _on_tunable(client: httpx.AsyncClient, forge: FakeForge) -> None:
+async def _on_tunable(client: httpx.AsyncClient, fake: FakeAdapters) -> None:
     """acme/spring/sum moved onto ada's workflow with a number input,
     `ratio`, the entrant's to give, at most 0.5; carol signed in again.
     """
-    await sign_in_as(client, forge, 7)
-    ada = AsUser(7, forge.mint(7))
-    workflow = await forge.workflows.create_workflow(ada, "ada", "tunable", TUNABLE)
-    await forge.workflows.create_workflow_version(ada, workflow, "v1")
+    await sign_in_as(client, fake, 7)
+    ada = AsUser(7, fake.mint(7))
+    workflow = await fake.workflows.create_workflow(ada, "ada", "tunable", TUNABLE)
+    await fake.workflows.create_workflow_version(ada, workflow, "v1")
     current = await read(client, f"{TASK}/request")
     request = current["request"]
     request["workflow"] = "ada/tunable@v1"
@@ -343,18 +343,20 @@ async def _on_tunable(client: httpx.AsyncClient, forge: FakeForge) -> None:
     saved = await client.post(f"{TASK}/save", json=body, headers=ORIGIN)
     assert "number" in saved.json(), saved.text
     await run_pipelines(client, pipelines=("save",))
-    await sign_in_as(client, forge, 20)
+    await sign_in_as(client, fake, 20)
 
 
-async def _with_ratio(client: httpx.AsyncClient, forge: FakeForge, ratio: object) -> httpx.Response:
-    made = await upload(client, forge, SOURCE)
+async def _with_ratio(
+    client: httpx.AsyncClient, fake: FakeAdapters, ratio: object
+) -> httpx.Response:
+    made = await upload(client, fake, SOURCE)
     body = _submit_body(made["id"])
     body["inputs"]["ratio"] = {"value": ratio}
     return await client.post(SUBMISSIONS, json=body, headers=ORIGIN)
 
 
 async def test_a_number_given_as_its_digits_reaches_submission_json_to_the_digit(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _on_tunable(client, entered)
 
@@ -375,7 +377,7 @@ async def test_a_number_given_as_its_digits_reaches_submission_json_to_the_digit
 
 @pytest.mark.parametrize("ratio", ["1e3", "0x10", "NaN", "", OVER])
 async def test_a_number_that_is_not_plain_digits_within_the_bounds_is_refused_at_its_input(
-    client: httpx.AsyncClient, entered: FakeForge, ratio: str
+    client: httpx.AsyncClient, entered: FakeAdapters, ratio: str
 ) -> None:
     await _on_tunable(client, entered)
 
@@ -386,7 +388,7 @@ async def test_a_number_that_is_not_plain_digits_within_the_bounds_is_refused_at
 
 
 async def test_a_json_number_for_a_number_input_is_refused(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _on_tunable(client, entered)
 
@@ -395,8 +397,8 @@ async def test_a_json_number_for_a_number_input_is_refused(
     assert (refused.status_code, refused.json()["code"]) == (422, "validation_error")
 
 
-async def test_another_contestants_submission_is_no_such_submission(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+async def test_another_entrants_submission_is_no_such_submission(
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     carols = await upload(client, entered, SOURCE)
     await client.post(SUBMISSIONS, json=_submit_body(carols["id"]), headers=ORIGIN)
@@ -421,7 +423,7 @@ async def test_another_contestants_submission_is_no_such_submission(
 
 
 async def test_a_number_that_cannot_be_a_submission_is_refused_before_forge(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     for number in ("0", str(2**31), "one"):
         answer = await client.get(f"{SUBMISSIONS}/{number}")
@@ -429,7 +431,7 @@ async def test_a_number_that_cannot_be_a_submission_is_refused_before_forge(
 
 
 async def test_the_submission_routes_need_a_session(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submit(client, entered)
     client.cookies.clear()
@@ -448,7 +450,7 @@ async def test_the_submission_routes_need_a_session(
 
 @pytest.mark.parametrize("value", [1, 0, 1.0])
 async def test_a_json_number_as_any_inputs_value_is_refused_not_read_as_true_or_false(
-    client: httpx.AsyncClient, entered: FakeForge, value: object
+    client: httpx.AsyncClient, entered: FakeAdapters, value: object
 ) -> None:
     """A number travels as the text of its digits, and true and false
     as themselves: 1, 0 and 1.0 are none of these."""
@@ -461,8 +463,8 @@ async def test_a_json_number_as_any_inputs_value_is_refused_not_read_as_true_or_
     assert (refused.status_code, refused.json()["code"]) == (422, "validation_error")
 
 
-async def test_staff_list_and_download_an_entrants_files(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_organisers_list_and_download_an_entrants_files(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submit(client, entered)
     entrant = await entrant_of(client)
@@ -476,7 +478,7 @@ async def test_staff_list_and_download_an_entrants_files(
     assert listed.status_code == 200, listed.text
     assert listed.json()["inputs"]["code"]["files"] == [{"path": MAIN, "href": address}]
     assert opened.status_code == 204, opened.text
-    door = Door(opened.headers["X-Forge-Path"], opened.headers["X-Forge-Authorization"])
+    door = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert await entered.workspaces.fetch(door) == SOURCE
     assert missing.status_code == 403
 
@@ -506,8 +508,8 @@ FIRST = b"1 2\n"
 SECOND = b"2 1\n"
 
 
-async def test_an_input_given_in_parts_is_read_back_by_part_by_its_entrant_and_staff(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_an_input_given_in_parts_is_read_back_by_part_by_its_entrant_and_organisers(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await sign_in_as(client, entered, 7)
     await edit_task(client, *IN_PARTS)
@@ -535,9 +537,11 @@ async def test_an_input_given_in_parts_is_read_back_by_part_by_its_entrant_and_s
     own = await client.get(f"{SUBMISSIONS}/1/files")
     opened = await _download(client, f"{DOWNLOADS}/1/files/input/2/2.in")
     await sign_in_as(client, entered, 7)
-    staff = await client.get(f"{TASK}/organise/submissions/1/files", params={"entrant": entrant})
+    organisers = await client.get(
+        f"{TASK}/organise/submissions/1/files", params={"entrant": entrant}
+    )
     at = f"{DOWNLOADS}/entrants/{entrant}/1"
-    staff_opened = await _download(client, f"{at}/files/input/1/1.in")
+    organisers_opened = await _download(client, f"{at}/files/input/1/1.in")
 
     assert own.json()["inputs"]["input"] == {
         "files": [],
@@ -553,19 +557,22 @@ async def test_an_input_given_in_parts_is_read_back_by_part_by_its_entrant_and_s
         "parts": None,
     }
     assert own.json()["inputs"]["language"] == {"files": [], "value": "python", "parts": None}
-    door = Door(opened.headers["X-Forge-Path"], opened.headers["X-Forge-Authorization"])
+    door = Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
     assert await entered.workspaces.fetch(door) == SECOND
-    assert staff.json()["inputs"]["input"]["parts"] == {
+    assert organisers.json()["inputs"]["input"]["parts"] == {
         "1": {"files": [_file(at, "files/input/1/1.in")], "value": None},
         "2": {"files": [_file(at, "files/input/2/2.in")], "value": None},
     }
-    door = Door(staff_opened.headers["X-Forge-Path"], staff_opened.headers["X-Forge-Authorization"])
+    door = Door(
+        organisers_opened.headers["X-Forgejo-Path"],
+        organisers_opened.headers["X-Forgejo-Authorization"],
+    )
     assert await entered.workspaces.fetch(door) == FIRST
 
 
 @pytest.mark.parametrize("value", [1, 0, 1.0])
 async def test_a_json_number_as_a_parts_value_is_refused_not_read_as_true_or_false(
-    client: httpx.AsyncClient, entered: FakeForge, value: object
+    client: httpx.AsyncClient, entered: FakeAdapters, value: object
 ) -> None:
     made = await upload(client, entered, SOURCE)
     body = _submit_body(made["id"])

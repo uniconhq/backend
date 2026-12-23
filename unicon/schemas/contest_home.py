@@ -99,7 +99,7 @@ class Submissions(BaseModel):
 
 
 InputType = Literal["text", "number", "boolean", "enum", "file", "folder"]
-"""The types a contestant input has."""
+"""The types an entrant input has."""
 
 
 class InputPart(BaseModel):
@@ -117,7 +117,7 @@ class InputPart(BaseModel):
 
 
 class InputField(BaseModel):
-    """One input the contestant gives, with what its form shows: its
+    """One input the entrant gives, with what its form shows: its
     `label`, the task's, else its key, and `max_size`, the most its files
     may total in bytes. A number input's default is served as its exact
     digits, as its bounds are.

@@ -189,7 +189,7 @@ async def reject(
 async def reopen(organiser: ContestManager, entrant_id: uuid.UUID) -> entrants.Entrant:
     """It takes a place again, so a full contest refuses it with
     `contest_full`, and a member who holds a role at the contest by now with
-    `is_staff`.
+    `is_organiser`.
     """
     return await entrants.reopen(organiser, _contest(organiser), entrant_id)
 

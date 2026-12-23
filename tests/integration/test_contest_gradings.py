@@ -4,7 +4,7 @@ entrant, status and latest attempt, and the queue depth counted by status.
 
 import httpx
 from forge.api.types import Role, Scope
-from forge.testing import FakeClock, FakeForge, Setup, name_places
+from forge.testing import FakeAdapters, FakeClock, Setup, name_places
 
 from tests.integration.conftest import (
     CONTEST,
@@ -24,9 +24,9 @@ FEED = f"{CONTEST}/gradings"
 QUEUE = f"{CONTEST}/gradings/queue"
 
 
-async def _submit(client: httpx.AsyncClient, forge: FakeForge) -> str:
+async def _submit(client: httpx.AsyncClient, fake: FakeAdapters) -> str:
     """By whoever is signed in; returns its grading."""
-    made = await upload(client, forge, SOURCE)
+    made = await upload(client, fake, SOURCE)
     submitted = await client.post(
         f"{TASK}/submissions",
         json={
@@ -44,14 +44,16 @@ async def _submit(client: httpx.AsyncClient, forge: FakeForge) -> str:
     return grading
 
 
-async def _two(client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup) -> tuple[str, str]:
+async def _two(
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
+) -> tuple[str, str]:
     """carol's grading and then bob's, with ada signed in."""
     carols, _, bobs, _ = await _four(client, entered, held_setup)
     return carols, bobs
 
 
 async def _four(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> tuple[str, str, str, str]:
     """carol's grading and her entrant, then bob's and his, with ada signed in."""
     hers = await entrant_of(client)
@@ -63,7 +65,7 @@ async def _four(
 
 
 async def test_an_observer_reads_the_contests_gradings_newest_first(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     carols, hers, bobs, his = await _four(client, entered, held_setup)
 
@@ -89,7 +91,7 @@ async def test_an_observer_reads_the_contests_gradings_newest_first(
 
 
 async def test_the_feed_narrows_by_task_user_entrant_and_status(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     carols, hers, bobs, _ = await _four(client, entered, held_setup)
 
@@ -110,7 +112,7 @@ async def test_the_feed_narrows_by_task_user_entrant_and_status(
 
 
 async def test_a_settled_grading_reads_as_a_system_error_and_a_cancelled_one_says_why(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup, clock: FakeClock
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup, clock: FakeClock
 ) -> None:
     carols, bobs = await _two(client, entered, held_setup)
     await stuck(client, clock)
@@ -127,7 +129,7 @@ async def test_a_settled_grading_reads_as_a_system_error_and_a_cancelled_one_say
 
 
 async def test_a_query_that_is_not_one_is_a_validation_error(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await sign_in_as(client, entered, 7)
 
@@ -150,7 +152,7 @@ async def test_a_query_that_is_not_one_is_a_validation_error(
 
 
 async def test_the_queue_depth_counts_the_gradings_waiting_by_status(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup, clock: FakeClock
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup, clock: FakeClock
 ) -> None:
     await sign_in_as(client, entered, 7)
     empty = await client.get(QUEUE)
@@ -168,7 +170,7 @@ async def test_the_queue_depth_counts_the_gradings_waiting_by_status(
 
 
 async def test_a_page_of_gradings_is_followed_by_the_one_before_it(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     carols, bobs = await _two(client, entered, held_setup)
 
@@ -183,7 +185,7 @@ async def test_a_page_of_gradings_is_followed_by_the_one_before_it(
 
 
 async def test_the_failed_count_links_to_the_feed_filtered_to_the_failed_gradings(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup, clock: FakeClock
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup, clock: FakeClock
 ) -> None:
     carols, bobs = await _two(client, entered, held_setup)
     await stuck(client, clock)
@@ -209,7 +211,7 @@ async def test_the_failed_count_links_to_the_feed_filtered_to_the_failed_grading
 
 
 async def test_a_role_at_some_tasks_reads_their_gradings_alone(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await name_places(held_setup, "acme/spring/product")
     carols = await _submit(client, entered)
@@ -234,16 +236,16 @@ async def test_a_role_at_some_tasks_reads_their_gradings_alone(
 
 
 async def test_no_role_in_the_contest_is_refused_the_feed_and_the_queue(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await _submit(client, entered)
-    as_contestant = [await client.get(FEED), await client.get(QUEUE)]
+    as_entrant = [await client.get(FEED), await client.get(QUEUE)]
     await name_places(held_setup, "acme/autumn")
     await entered.orgs.grant_role(8, Scope("acme", "autumn"), Role.ADMIN)
     await sign_in_as(client, entered, 8)
     elsewhere = [await client.get(FEED), await client.get(QUEUE)]
 
-    for refused in (*as_contestant, *elsewhere):
+    for refused in (*as_entrant, *elsewhere):
         assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
         assert refused.json()["detail"] == (
             "This needs a role at acme/spring or at something in it. Ask an admin of "
@@ -252,7 +254,7 @@ async def test_no_role_in_the_contest_is_refused_the_feed_and_the_queue(
 
 
 async def test_the_feed_and_the_queue_need_a_session(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     client.cookies.clear()
 
@@ -261,7 +263,7 @@ async def test_the_feed_and_the_queue_need_a_session(
 
 
 async def test_each_row_says_what_the_caller_may_do_to_it_and_why_not(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup, clock: FakeClock
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup, clock: FakeClock
 ) -> None:
     carols, bobs = await _two(client, entered, held_setup)
     waiting = {row["grading"]["id"]: row["may"] for row in (await client.get(FEED)).json()}

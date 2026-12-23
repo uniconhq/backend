@@ -1,5 +1,5 @@
-"""A person's files on their way into a repository at the forge: a
-contestant's, through a slot, and an organiser's, sent in parts. The bytes
+"""A person's files on their way into a repository at Forgejo: an
+entrant's, through a slot, and an organiser's, sent in parts. The bytes
 themselves go through the upload door and never through here
 (`unicon.api.door`).
 """
@@ -41,7 +41,7 @@ TaskManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.TASK)
 async def request_upload_slot(
     arrived: Arrived, session: CurrentSession, scope: TaskAtPath, body: UploadRequest
 ) -> uploads.Slot:
-    """`ready` for a file the forge already holds, which needs no upload at
+    """`ready` for a file Forgejo already holds, which needs no upload at
     all. A path the input does not take is `invalid_inputs` and a file over
     the input's `max_size` `too_large`.
     """
@@ -67,8 +67,8 @@ async def request_upload_slot(
 async def complete_upload(
     session: CurrentSession, scope: TaskAtPath, upload: uuid.UUID
 ) -> uploads.Upload:
-    """`upload_not_ready` when the forge does not hold the object yet. The
-    forge keeps nothing that is not what its address named, so an upload
+    """`upload_not_ready` when Forgejo does not hold the object yet.
+    Forgejo keeps nothing that is not what its address named, so an upload
     either arrived as declared or did not arrive.
     """
     return await uploads.complete(session, tasks.task_id_of(scope), upload)

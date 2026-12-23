@@ -10,7 +10,7 @@ import pytest
 from forge.api import results
 from forge.api.errors import ConfirmationRequired
 from forge.api.results import TAKE_BACK_WARNING, ResultsAction, ResultsState
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 
 from tests.integration.conftest import ORIGIN, TASK, publish
 
@@ -18,7 +18,7 @@ AT = datetime(2026, 9, 26, 14, 0, tzinfo=UTC)
 
 
 async def test_a_task_never_released_says_so_until_its_release_lands(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await publish(client)
 
@@ -35,7 +35,7 @@ async def test_a_task_never_released_says_so_until_its_release_lands(
 
 
 async def test_each_route_hands_forge_the_confirmation_and_answers_the_state(
-    client: httpx.AsyncClient, sum_task: FakeForge, monkeypatch: pytest.MonkeyPatch
+    client: httpx.AsyncClient, sum_task: FakeAdapters, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     handed: list[tuple[str, str, bool]] = []
     history: list[ResultsAction] = []

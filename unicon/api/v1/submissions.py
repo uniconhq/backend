@@ -1,4 +1,4 @@
-"""A contestant's own submissions of a task: submitting, and reading them
+"""An entrant's own submissions of a task: submitting, and reading them
 back. Anyone else's submission is no such submission, the same as one that
 is not there.
 

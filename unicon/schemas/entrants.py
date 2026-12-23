@@ -153,7 +153,8 @@ class OrganisedEntrant(EntrantFields):
 
 
 class EntrantRef(BaseModel):
-    """An entrant by its id and the name it is shown under."""
+    """An entrant by its id and the name it is shown under, its own or its
+    member's username, empty when Forgejo gives none."""
 
     id: uuid.UUID
     name: str
@@ -172,15 +173,15 @@ class Invitation(BaseModel):
 
 RefusalCode = Literal[
     "registration_closed",
-    "is_staff",
+    "is_organiser",
     "already_registered",
     "invite_required",
     "wrong_invite_code",
     "domain_not_allowed",
     "contest_full",
-    "forge_unavailable",
+    "forgejo_unavailable",
 ]
-"""Each reason registering is refused for, and `forge_unavailable` when the
+"""Each reason registering is refused for, and `forgejo_unavailable` when the
 caller's confirmed addresses could not be read to say."""
 
 

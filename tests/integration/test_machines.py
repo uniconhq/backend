@@ -4,7 +4,7 @@ name forge refuses comes back with forge's reason."""
 
 import httpx
 from forge.api.types import Role
-from forge.testing import FakeForge, OrgId, Setup, name_places
+from forge.testing import FakeAdapters, OrgId, Setup, name_places
 
 from tests.integration.conftest import ACME, ORG, ORIGIN, sign_in
 
@@ -13,12 +13,12 @@ LAB = "Lab PC 3 (RTX 4090)"
 
 
 async def test_an_admin_adds_lists_and_removes_a_machine(
-    client: httpx.AsyncClient, forge: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
-    await forge.orgs.create_org(OrgId("acme"), description="Acme")
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
     await name_places(held_setup, "acme")
-    await forge.orgs.grant_role(7, ACME, Role.ADMIN)
-    await sign_in(client, forge)
+    await fake.orgs.grant_role(7, ACME, Role.ADMIN)
+    await sign_in(client, fake)
 
     added = await client.post(MACHINES, json={"name": LAB}, headers=ORIGIN)
     assert added.status_code == 201, added.text

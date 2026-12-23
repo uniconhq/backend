@@ -11,7 +11,7 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from forge.api.errors import Unavailable
 from forge.api.types import Role, Scope
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 from starlette.routing import compile_path
 
 from tests.conftest import served_routes
@@ -74,7 +74,7 @@ SESSION_ONLY = {
     "askQuestion",
     "listMyQuestions",
     "followUpQuestion",
-    "listClarificationInbox",
+    "listQuestionInbox",
     "listLeaderboards",
     "getLeaderboard",
     "getMyMarks",
@@ -152,8 +152,8 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("POST", f"{TASK}/gradings/{NO_GRADING}/score-again", None, Role.MANAGER, SUM),
     ("POST", f"{TASK}/rejudge", None, Role.MANAGER, SUM),
     ("POST", f"{TASK}/results/release", {}, Role.MANAGER, SUM),
-    ("GET", f"{CONTEST}/hold", None, Role.OBSERVER, SPRING),
-    ("POST", f"{CONTEST}/hold/end", {}, Role.MANAGER, SPRING),
+    ("GET", f"{CONTEST}/freeze", None, Role.OBSERVER, SPRING),
+    ("POST", f"{CONTEST}/freeze/end", {}, Role.MANAGER, SPRING),
     ("POST", f"{TASK}/results/hide", {}, Role.MANAGER, SUM),
     ("POST", f"{TASK}/regrades/{NO_GRADING}/dismiss", None, Role.MANAGER, SUM),
     ("GET", f"{TASK}/regrades/{NO_GRADING}", None, Role.MANAGER, SUM),
@@ -167,11 +167,11 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("PATCH", f"{TASK}/announcements/1", NOTE, Role.MANAGER, SUM),
     ("POST", f"{TASK}/announcements/1/close", None, Role.MANAGER, SUM),
     ("POST", f"{TASK}/announcements/1/reopen", None, Role.MANAGER, SUM),
-    ("GET", f"{CONTEST}/clarifications", None, Role.OBSERVER, SPRING),
-    ("POST", f"{CONTEST}/clarifications/{ASKER}/1/replies", COMMENT, Role.MANAGER, SPRING),
-    ("PUT", f"{CONTEST}/clarifications/{ASKER}/1/answered", None, Role.MANAGER, SPRING),
-    ("DELETE", f"{CONTEST}/clarifications/{ASKER}/1/answered", None, Role.MANAGER, SPRING),
-    ("POST", f"{CONTEST}/clarifications/{ASKER}/1/announcement", NOTE, Role.MANAGER, SPRING),
+    ("GET", f"{CONTEST}/organise/questions", None, Role.OBSERVER, SPRING),
+    ("POST", f"{CONTEST}/organise/questions/{ASKER}/1/replies", COMMENT, Role.MANAGER, SPRING),
+    ("PUT", f"{CONTEST}/organise/questions/{ASKER}/1/answered", None, Role.MANAGER, SPRING),
+    ("DELETE", f"{CONTEST}/organise/questions/{ASKER}/1/answered", None, Role.MANAGER, SPRING),
+    ("POST", f"{CONTEST}/organise/questions/{ASKER}/1/announcement", NOTE, Role.MANAGER, SPRING),
     ("GET", f"{ORG}/invites", None, Role.OBSERVER, ACME),
     ("POST", f"{ORG}/invites", INVITE, Role.MANAGER, ACME),
     ("POST", f"{ORG}/invites/{NO_GRADING}/send-again", None, Role.MANAGER, ACME),
@@ -250,8 +250,8 @@ NO_SESSION = {
     "startLogin",
     "completeLogin",
     "getRegisterUrl",
-    "getForgeUrl",
-    "receiveForgeEvent",
+    "getForgejoUrl",
+    "receiveForgejoEvent",
     "listPublicContests",
     "getPublicContest",
     "getPublicStatement",
@@ -291,11 +291,11 @@ def _is_guarded(route: APIRoute) -> bool:
 
 
 async def _as_bob(
-    client: httpx.AsyncClient, forge: FakeForge, role: Role | None, scope: Scope
+    client: httpx.AsyncClient, fake: FakeAdapters, role: Role | None, scope: Scope
 ) -> None:
     if role is not None:
-        await forge.orgs.grant_role(8, scope, role)
-    await sign_in_as(client, forge, 8)
+        await fake.orgs.grant_role(8, scope, role)
+    await sign_in_as(client, fake, 8)
 
 
 async def _call(
@@ -307,7 +307,7 @@ async def _call(
 @EACH_ROUTE
 async def test_a_caller_just_below_the_role_is_refused_at_the_routes_scope(
     client: httpx.AsyncClient,
-    world: FakeForge,
+    world: FakeAdapters,
     method: str,
     path: str,
     body: dict[str, Any] | None,
@@ -329,7 +329,7 @@ async def test_a_caller_just_below_the_role_is_refused_at_the_routes_scope(
 @EACH_ROUTE
 async def test_a_caller_holding_the_role_is_admitted(
     client: httpx.AsyncClient,
-    world: FakeForge,
+    world: FakeAdapters,
     method: str,
     path: str,
     body: dict[str, Any] | None,
@@ -345,7 +345,7 @@ async def test_a_caller_holding_the_role_is_admitted(
 
 @EACH_OPEN_ROUTE
 async def test_an_open_read_is_refused_to_a_caller_holding_no_role_in_its_scope(
-    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+    client: httpx.AsyncClient, world: FakeAdapters, path: str, scope: Scope
 ) -> None:
     await _as_bob(client, world, None, scope)
 
@@ -361,7 +361,7 @@ async def test_an_open_read_is_refused_to_a_caller_holding_no_role_in_its_scope(
 
 @EACH_OPEN_ROUTE
 async def test_an_open_read_admits_a_role_at_its_scope_or_anything_in_it(
-    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+    client: httpx.AsyncClient, world: FakeAdapters, path: str, scope: Scope
 ) -> None:
     for user_id, inside in enumerate(INSIDE[scope], start=30):
         world.add_user(user_id, f"holder{user_id}")
@@ -375,7 +375,7 @@ async def test_an_open_read_admits_a_role_at_its_scope_or_anything_in_it(
 
 @EACH_OPEN_ROUTE
 async def test_an_open_read_needs_a_session(
-    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+    client: httpx.AsyncClient, world: FakeAdapters, path: str, scope: Scope
 ) -> None:
     client.cookies.clear()
 
@@ -386,7 +386,7 @@ async def test_an_open_read_needs_a_session(
 
 @EACH_OPEN_ROUTE
 async def test_an_open_read_reads_an_observers_roles_once(
-    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+    client: httpx.AsyncClient, world: FakeAdapters, path: str, scope: Scope
 ) -> None:
     await _as_bob(client, world, Role.OBSERVER, scope)
 
@@ -398,7 +398,7 @@ async def test_an_open_read_reads_an_observers_roles_once(
 
 @SCOPES
 async def test_a_higher_role_at_the_org_reaches_every_scope(
-    client: httpx.AsyncClient, world: FakeForge, scope: Scope, path: str
+    client: httpx.AsyncClient, world: FakeAdapters, scope: Scope, path: str
 ) -> None:
     await _as_bob(client, world, Role.ADMIN, ACME)
 
@@ -410,7 +410,7 @@ async def test_a_higher_role_at_the_org_reaches_every_scope(
 
 @EACH_LIST
 async def test_a_list_answers_a_caller_holding_no_role_in_its_scope_with_none(
-    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+    client: httpx.AsyncClient, world: FakeAdapters, path: str, scope: Scope
 ) -> None:
     await _as_bob(client, world, None, scope)
 
@@ -421,7 +421,7 @@ async def test_a_list_answers_a_caller_holding_no_role_in_its_scope_with_none(
 
 @EACH_LIST
 async def test_a_list_needs_a_session(
-    client: httpx.AsyncClient, world: FakeForge, path: str, scope: Scope
+    client: httpx.AsyncClient, world: FakeAdapters, path: str, scope: Scope
 ) -> None:
     client.cookies.clear()
 
@@ -431,7 +431,7 @@ async def test_a_list_needs_a_session(
 
 
 async def test_a_role_at_a_task_alone_lists_its_contest_and_task_and_is_told_them(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await _as_bob(client, world, Role.ADMIN, SUM)
 
@@ -448,7 +448,7 @@ async def test_a_role_at_a_task_alone_lists_its_contest_and_task_and_is_told_the
 
 
 async def test_a_role_at_a_narrower_scope_does_not_reach_up(
-    client: httpx.AsyncClient, world: FakeForge
+    client: httpx.AsyncClient, world: FakeAdapters
 ) -> None:
     await _as_bob(client, world, Role.ADMIN, SUM)
 
@@ -459,7 +459,7 @@ async def test_a_role_at_a_narrower_scope_does_not_reach_up(
 
 @SCOPES
 async def test_the_roles_are_read_once_per_request(
-    client: httpx.AsyncClient, world: FakeForge, scope: Scope, path: str
+    client: httpx.AsyncClient, world: FakeAdapters, scope: Scope, path: str
 ) -> None:
     await _as_bob(client, world, Role.MANAGER, scope)
 
@@ -479,20 +479,20 @@ async def test_a_guarded_route_needs_a_session(client: httpx.AsyncClient) -> Non
     assert refused.json()["code"] == "unauthenticated"
 
 
-async def test_an_open_read_is_unavailable_when_the_forge_drops_before_the_roles(
-    client: httpx.AsyncClient, world: FakeForge, monkeypatch: pytest.MonkeyPatch
+async def test_an_open_read_is_unavailable_when_forgejo_drops_before_the_roles(
+    client: httpx.AsyncClient, world: FakeAdapters, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A role held only inside the scope is found among the person's roles;
-    a forge that drops then is no refusal but the forge not answering."""
+    a Forgejo that drops then is no refusal but Forgejo not answering."""
     world.add_user(30, "holder30")
     await world.orgs.grant_role(30, Scope("acme", "spring", "sum"), Role.OBSERVER)
     await sign_in_as(client, world, 30)
 
     async def dropped(as_: Any) -> Any:
-        raise Unavailable("the forge dropped")
+        raise Unavailable("Forgejo dropped")
 
     monkeypatch.setattr(world.orgs, "roles_of", dropped)
 
     answered = await client.get(f"{CONTEST}/gradings")
 
-    assert (answered.status_code, answered.json()["code"]) == (503, "forge_unavailable")
+    assert (answered.status_code, answered.json()["code"]) == (503, "forgejo_unavailable")

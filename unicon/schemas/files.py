@@ -66,7 +66,7 @@ class FileContent(BaseModel):
     """One file at one version, with the token a write presents back. For a
     file an organiser uploaded, `content` is the pointer to the bytes, never
     opened as text, and `upload` the size and SHA-256 of what it holds.
-    `version` is null when the forge names no commit and it was not read at
+    `version` is null when Forgejo names no commit and it was not read at
     one. `href` is where the download door serves it: a task's file at
     `version`, a workflow draft's as last saved; null for a contest's file
     and a task's without a version.

@@ -1,6 +1,6 @@
-"""A grading's run, read once it ended, leaves the result its contestant
+"""A grading's run, read once it ended, leaves the result its entrant
 then reads, each run with only the fields its entry in `show` names. A run that
-failed on the platform's side is delayed to its contestant and a system error
+failed on the platform's side is delayed to its entrant and a system error
 to the organisers.
 """
 
@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 from forge.api.events import EVENTS_PATH
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 
 from tests.integration.conftest import (
     COMPILE_LOG,
@@ -42,12 +42,12 @@ EVERY_FIELD = (
 classic workflow gives, as soon as a grading ends."""
 
 
-async def _showing_every_field(client: httpx.AsyncClient, forge: FakeForge) -> None:
+async def _showing_every_field(client: httpx.AsyncClient, fake: FakeAdapters) -> None:
     """acme/spring/sum showing `EVERY_FIELD`, saved by ada, with carol
     signed in again."""
-    await sign_in_as(client, forge, 7)
+    await sign_in_as(client, fake, 7)
     await edit_task(client, STARTER_RUNS, EVERY_FIELD)
-    await sign_in_as(client, forge, 20)
+    await sign_in_as(client, fake, 20)
 
 
 async def _organised(client: httpx.AsyncClient, entrant: str) -> dict[str, Any]:
@@ -58,10 +58,10 @@ async def _organised(client: httpx.AsyncClient, entrant: str) -> dict[str, Any]:
     return grading
 
 
-async def _submitted(client: httpx.AsyncClient, forge: FakeForge, source: bytes = SOURCE) -> str:
+async def _submitted(client: httpx.AsyncClient, fake: FakeAdapters, source: bytes = SOURCE) -> str:
     """carol's first submission of acme/spring/sum, of `source`; its
     grading's id."""
-    made = await upload(client, forge, source)
+    made = await upload(client, fake, source)
     submitted = await client.post(
         f"{TASK}/submissions",
         json={
@@ -79,8 +79,8 @@ async def _submitted(client: httpx.AsyncClient, forge: FakeForge, source: bytes 
     return grading
 
 
-async def test_a_run_reported_leaves_the_result_the_contestant_reads(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_a_run_reported_leaves_the_result_the_entrant_reads(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _showing_every_field(client, entered)
     grading = await _submitted(client, entered)
@@ -114,7 +114,7 @@ async def test_a_run_reported_leaves_the_result_the_contestant_reads(
 
 
 async def test_a_run_shows_only_the_fields_its_entry_names(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     # An entry names its fields, so the starter's shows each run's
     # verdict and score and none of the other numbers its workflow gives,
@@ -135,7 +135,7 @@ async def test_a_run_shows_only_the_fields_its_entry_names(
 
 
 async def test_the_log_told_once_is_the_solutions(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submitted(client, entered)
 
@@ -154,7 +154,7 @@ async def test_the_log_told_once_is_the_solutions(
 
 
 async def test_a_source_that_does_not_compile_ends_every_run_with_nothing_run(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _showing_every_field(client, entered)
     grading = await _submitted(client, entered)
@@ -179,7 +179,7 @@ async def test_a_source_that_does_not_compile_ends_every_run_with_nothing_run(
 
 
 async def test_the_organisers_read_the_result_whole(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     grading = await _submitted(client, entered)
     await sign_in_as(client, entered, 7)
@@ -205,8 +205,8 @@ async def test_the_organisers_read_the_result_whole(
     assert run["texts"] == {}
 
 
-async def test_a_run_that_failed_on_the_platforms_side_is_delayed_to_its_contestant(
-    client: httpx.AsyncClient, entered: FakeForge
+async def test_a_run_that_failed_on_the_platforms_side_is_delayed_to_its_entrant(
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submitted(client, entered)
 
@@ -230,7 +230,7 @@ async def _faulted(client: httpx.AsyncClient) -> None:
 
 
 async def test_a_result_shows_once_forgejo_says_its_pipeline_ended(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _submitted(client, entered)
     machines = MACHINES[client]

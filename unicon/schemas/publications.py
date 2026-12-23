@@ -27,7 +27,7 @@ class DefinitionError(BaseModel):
 
 
 def _number_of(publication: Any) -> Any:
-    """A publication's number among its task's, from the forge's id for it,
+    """A publication's number among its task's, from Forgejo's id for it,
     which is built from the keys the task is filed under and stays home.
     """
     if isinstance(publication, str) and "#" in publication:
@@ -76,8 +76,8 @@ class FailedCheck(BaseModel):
 
 
 class Publication(BaseModel):
-    """One publication. Which workflow each of its workflow names was at the
-    forge stays out. Once `check` is `refused`, `failed_checks` lists each
+    """One publication. Which workflow each of its workflow names was at
+    Forgejo stays out. Once `check` is `refused`, `failed_checks` lists each
     of the task's checks that did not get what it expects, empty otherwise.
     """
 

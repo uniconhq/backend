@@ -24,11 +24,11 @@ router = APIRouter(tags=["events"])
 
 @router.post(
     events.EVENTS_PATH,
-    operation_id="receiveForgeEvent",
+    operation_id="receiveForgejoEvent",
     summary="An event Forgejo pushes",
     status_code=NO_CONTENT,
 )
-async def receive_forge_event(request: Request) -> Response:
+async def receive_forgejo_event(request: Request) -> Response:
     """The signature is the hex HMAC-SHA256 of the raw body under the event
     secret, in the first of forge's signature headers the request carries,
     `X-Forgejo-Signature` and then `X-Gitea-Signature`; the event's kind is

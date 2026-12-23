@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from forge.api import sessions
-from forge.testing import APP_URL, FakeForge
+from forge.testing import APP_URL, FakeAdapters
 
 from tests.integration.conftest import ORIGIN, sign_in
 from unicon.api.cookies import SESSION_COOKIE
@@ -25,9 +25,9 @@ async def faulting_client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
 
 
 async def test_an_action_that_fails_is_answered_as_a_fault_and_not_a_success(
-    faulting_client: httpx.AsyncClient, forge: FakeForge, monkeypatch: pytest.MonkeyPatch
+    faulting_client: httpx.AsyncClient, fake: FakeAdapters, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await sign_in(faulting_client, forge)
+    await sign_in(faulting_client, fake)
 
     async def commit_fails(*args: object, **kwargs: object) -> None:
         raise RuntimeError("the database went away at commit")

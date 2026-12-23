@@ -2,9 +2,9 @@
 typed errors are mapped to a status code here and nowhere else.
 
 A refusal carries its detail, because the detail is the reason the person
-can act on. A forge that is down or wrongly registered, and an error this
+can act on. A Forgejo that is down or wrongly registered, and an error this
 table does not know, are answered with a fixed sentence: their detail names
-hosts, paths and the forge's own words, which belong in the log and not in a
+hosts, paths and Forgejo's own words, which belong in the log and not in a
 browser.
 """
 
@@ -30,8 +30,8 @@ STATUS = {
     "forbidden": 403,
     "conflict": 409,
     "rejected": 422,
-    "forge_misconfigured": 502,
-    "forge_unavailable": 503,
+    "forgejo_misconfigured": 502,
+    "forgejo_unavailable": 503,
     "invalid_name": 422,
     "unauthenticated": 401,
     "session_expired": 401,
@@ -39,7 +39,7 @@ STATUS = {
     "sign_in_invalid": 400,
     "sign_in_denied": 400,
     "sole_admin": 409,
-    "contestant_conflict": 409,
+    "entrant_conflict": 409,
     "workflow_owner": 409,
     "origin_mismatch": 403,
     "payload_too_large": 413,
@@ -49,7 +49,7 @@ STATUS = {
     "invalid_definition": 422,
     "invalid_path": 422,
     "registration_closed": 403,
-    "is_staff": 403,
+    "is_organiser": 403,
     "invite_required": 403,
     "wrong_invite_code": 403,
     "domain_not_allowed": 403,
@@ -106,8 +106,8 @@ HTTP_DETAILS = {
 }
 
 WITHHELD_DETAIL = {
-    "forge_unavailable": "The server did not answer. Try again in a moment.",
-    "forge_misconfigured": "Unicon is not set up right, so this cannot be done. Tell whoever "
+    "forgejo_unavailable": "The server did not answer. Try again in a moment.",
+    "forgejo_misconfigured": "Unicon is not set up right, so this cannot be done. Tell whoever "
     "runs it.",
 }
 UNMAPPED_DETAIL = (
@@ -147,7 +147,7 @@ def problem_for(error: UniconError) -> JSONResponse:
             Problem.of(code=error.code, status=status, title=_title(status), detail=UNMAPPED_DETAIL)
         )
     if error.code in WITHHELD_DETAIL:
-        log.warning("errors.forge", code=error.code, detail=error.detail, extra=error.extra)
+        log.warning("errors.forgejo", code=error.code, detail=error.detail, extra=error.extra)
         return problem_response(
             Problem.of(
                 code=error.code,

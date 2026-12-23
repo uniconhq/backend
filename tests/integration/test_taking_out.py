@@ -5,15 +5,15 @@ would now do the other than the organiser confirmed is refused.
 
 import httpx
 from forge.api.types import Role
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 
 from tests.integration.conftest import CONTEST, ORIGIN, SUM, TASK, sign_in_as, upload
 
 STANDINGS = f"{CONTEST}/organise/tasks"
 
 
-async def _submit(client: httpx.AsyncClient, forge: FakeForge, key: str) -> httpx.Response:
-    made = await upload(client, forge, f"print({key!r})\n".encode())
+async def _submit(client: httpx.AsyncClient, fake: FakeAdapters, key: str) -> httpx.Response:
+    made = await upload(client, fake, f"print({key!r})\n".encode())
     return await client.post(
         f"{TASK}/submissions",
         json={
@@ -33,7 +33,7 @@ async def _standing(client: httpx.AsyncClient) -> tuple[bool, int, str | None]:
 
 
 async def test_a_task_nobody_submitted_to_is_removed(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await sign_in_as(client, entered, 7)
     assert await _standing(client) == (False, 0, "remove")
@@ -47,7 +47,7 @@ async def test_a_task_nobody_submitted_to_is_removed(
 
 
 async def test_a_task_with_a_submission_is_withdrawn_from_entrants_until_put_back(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     submitted = await _submit(client, entered, "key-0001-aaaa")
     assert submitted.status_code == 201, submitted.text
@@ -96,7 +96,7 @@ async def _submit_refused(client: httpx.AsyncClient) -> httpx.Response:
 
 
 async def test_only_a_manager_of_the_contest_takes_a_task_out(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     refused = await client.post(f"{TASK}/take-out", json={"confirmed": "remove"}, headers=ORIGIN)
     put_back = await client.post(f"{TASK}/put-back", headers=ORIGIN)
@@ -106,7 +106,7 @@ async def test_only_a_manager_of_the_contest_takes_a_task_out(
 
 
 async def test_a_manager_of_the_task_alone_does_not_take_it_out(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     entered.add_user(30, "dave")
     await entered.orgs.grant_role(30, SUM, Role.MANAGER)

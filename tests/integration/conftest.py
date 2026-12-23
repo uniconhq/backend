@@ -1,5 +1,5 @@
-"""The app over a real Postgres and the in-memory forge, the way
-`UNICON_FORGE=fake` runs it. The test holds forge's setup through
+"""The app over a real Postgres and the in-memory git host, the way
+`UNICON_GIT_HOST=fake` runs it. The test holds forge's setup through
 `held_setup`, so the app is served without its lifespan, which would start
 forge a second time.
 """
@@ -26,8 +26,8 @@ from forge.api import gradings, orgs
 from forge.api.types import Scope
 from forge.testing import (
     APP_URL,
+    FakeAdapters,
     FakeClock,
-    FakeForge,
     MachineStep,
     PipelineId,
     Setup,
@@ -89,14 +89,14 @@ async def starting(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> AsyncIterat
 
 @dataclass
 class Machines:
-    forge: FakeForge
+    fake: FakeAdapters
     setup: Setup
 
     def waiting(self, pipelines: tuple[str, ...]) -> list[PipelineId]:
         """In the order they were started; a save's is the one with no submission."""
         return [
             run
-            for run, found in self.forge.ci.pipelines.items()
+            for run, found in self.fake.ci.pipelines.items()
             if found.started is None
             and ("grading" if found.dispatch.submission else "save") in pipelines
         ]
@@ -107,7 +107,7 @@ MACHINES: WeakKeyDictionary[httpx.AsyncClient, Machines] = WeakKeyDictionary()
 
 @pytest.fixture
 async def client(
-    app: FastAPI, fake: FakeForge, held_setup: Setup
+    app: FastAPI, fake: FakeAdapters, held_setup: Setup
 ) -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url=APP_URL) as client:
@@ -142,7 +142,7 @@ async def written_by(machines: Machines, run: PipelineId, verdict: str) -> dict[
     written: dict[str, Written] = {}
     finished: set[str] | None = None
     for step in await machine_steps(
-        machines.setup, machines.forge.ci.pipelines[run].dispatch.grading
+        machines.setup, machines.fake.ci.pipelines[run].dispatch.grading
     ):
         if step.runs is None:
             outputs = {"outcome": "finished", "log": CHECKER_LOG}
@@ -187,7 +187,7 @@ async def end_run(
     client: httpx.AsyncClient, run: PipelineId, steps: dict[str, Written], *, swept: bool = True
 ) -> None:
     """Ends with the sweep, which reads the run, unless `swept` is false."""
-    ci = MACHINES[client].forge.ci
+    ci = MACHINES[client].fake.ci
     ci.begin(run)
     for step, files in steps.items():
         archive = io.BytesIO()
@@ -211,15 +211,10 @@ async def stuck(client: httpx.AsyncClient, clock: FakeClock) -> None:
     for waiting jobs does, the clock moved past every clock a grading waits
     by, and the sweep run."""
     await MACHINES[client].setup.settle()
-    MACHINES[client].forge.ci.abandon()
+    MACHINES[client].fake.ci.abandon()
     clock.advance(STUCK)
     await gradings.sweep()
     await MACHINES[client].setup.settle()
-
-
-@pytest.fixture
-def forge(fake: FakeForge) -> FakeForge:
-    return fake
 
 
 @pytest.fixture
@@ -240,36 +235,38 @@ def unicon(held_setup: Setup, monkeypatch: pytest.MonkeyPatch) -> Command:
 
 
 async def sign_in(
-    client: httpx.AsyncClient, forge: FakeForge, next_path: str = "/"
+    client: httpx.AsyncClient, fake: FakeAdapters, next_path: str = "/"
 ) -> httpx.Response:
     """Returns the callback response, which carries the session cookie."""
     started = await client.get("/api/v1/auth/login", params={"next": next_path})
     assert started.status_code == 302
-    return await client.get(forge.consent_redirect(started.headers["location"]))
+    return await client.get(fake.consent_redirect(started.headers["location"]))
 
 
 def query_of(response: httpx.Response) -> dict[str, list[str]]:
     return parse_qs(urlsplit(response.headers["location"]).query)
 
 
-async def sign_in_as(client: httpx.AsyncClient, forge: FakeForge, user_id: int) -> None:
-    forge.signed_in_user_id = user_id
-    await sign_in(client, forge)
+async def sign_in_as(client: httpx.AsyncClient, fake: FakeAdapters, user_id: int) -> None:
+    fake.signed_in_user_id = user_id
+    await sign_in(client, fake)
 
 
 @pytest.fixture
-async def acme(forge: FakeForge, held_setup: Setup) -> FakeForge:
+async def acme(fake: FakeAdapters, held_setup: Setup) -> FakeAdapters:
     """acme, made the operator's way with ada (7) its admin, and the classic
     workflow public at the fake.
     """
     await orgs.create_by_operator("acme", description="Acme", admin_username="ada")
-    await seed_classic(forge)
-    forge.reset_calls()
-    return forge
+    await seed_classic(fake)
+    fake.reset_calls()
+    return fake
 
 
 @pytest.fixture
-async def sum_task(client: httpx.AsyncClient, acme: FakeForge, held_setup: Setup) -> FakeForge:
+async def sum_task(
+    client: httpx.AsyncClient, acme: FakeAdapters, held_setup: Setup
+) -> FakeAdapters:
     """acme/spring and acme/spring/sum made through the routes, with ada signed
     in and the task a classic one, not yet saved.
     """
@@ -284,9 +281,9 @@ async def sum_task(client: httpx.AsyncClient, acme: FakeForge, held_setup: Setup
 
 
 @pytest.fixture
-def world(sum_task: FakeForge) -> FakeForge:
+def world(sum_task: FakeAdapters) -> FakeAdapters:
     """Adds carol (20), holding nothing."""
-    sum_task.add_user(20, "carol", name="Carol", avatar_url="http://forge.test/avatars/carol")
+    sum_task.add_user(20, "carol", name="Carol", avatar_url="http://forgejo.test/avatars/carol")
     return sum_task
 
 
@@ -347,11 +344,11 @@ async def publish(client: httpx.AsyncClient, task: str = TASK) -> None:
     await run_pipelines(client, pipelines=("save",))
 
 
-async def add_task(client: httpx.AsyncClient, forge: FakeForge, name: str) -> str:
+async def add_task(client: httpx.AsyncClient, fake: FakeAdapters, name: str) -> str:
     """Held at the contest's end until scheduled."""
     made = await client.post(f"{CONTEST}/tasks", json={"name": name}, headers=ORIGIN)
     assert made.status_code == 201, made.text
-    await start_classic(forge, f"acme/spring/{name}", name)
+    await start_classic(fake, f"acme/spring/{name}", name)
     return f"{CONTEST}/tasks/{name}"
 
 
@@ -376,22 +373,24 @@ async def edit_task(client: httpx.AsyncClient, old: str, new: str) -> None:
     await run_pipelines(client, pipelines=("save",))
 
 
-async def enter(client: httpx.AsyncClient, forge: FakeForge, setup: Setup, user_id: int) -> str:
+async def enter(client: httpx.AsyncClient, fake: FakeAdapters, setup: Setup, user_id: int) -> str:
     """Leaves the client signed in as the user; returns the entrant's id."""
-    await sign_in_as(client, forge, user_id)
+    await sign_in_as(client, fake, user_id)
     registered = await client.post(f"{CONTEST}/entrants", json={}, headers=ORIGIN)
     assert registered.status_code == 201, registered.text
     entrant: str = registered.json()["id"]
-    await sign_in_as(client, forge, 7)
+    await sign_in_as(client, fake, 7)
     approved = await client.post(f"{CONTEST}/organise/entrants/{entrant}/approve", headers=ORIGIN)
     assert approved.status_code == 200, approved.text
-    await sign_in_as(client, forge, user_id)
+    await sign_in_as(client, fake, user_id)
     return entrant
 
 
 @pytest.fixture
-async def entered(client: httpx.AsyncClient, world: FakeForge, held_setup: Setup) -> FakeForge:
-    """carol (20) the approved contestant of a running acme/spring, signed in."""
+async def entered(
+    client: httpx.AsyncClient, world: FakeAdapters, held_setup: Setup
+) -> FakeAdapters:
+    """carol (20) the approved entrant of a running acme/spring, signed in."""
     await run_contest(client, visibility="everyone")
     await publish(client)
     await enter(client, world, held_setup, 20)
@@ -408,7 +407,7 @@ async def entrant_of(client: httpx.AsyncClient) -> str:
 
 async def upload(
     client: httpx.AsyncClient,
-    forge: FakeForge,
+    fake: FakeAdapters,
     content: bytes,
     *,
     input: str = "code",
@@ -440,8 +439,8 @@ async def upload(
             },
         )
         assert door.status_code == 204, door.text
-        forge.uploads.send(
-            door.headers["X-Forge-Path"], door.headers["X-Forge-Authorization"], content
+        fake.uploads.send(
+            door.headers["X-Forgejo-Path"], door.headers["X-Forgejo-Authorization"], content
         )
     completed = await client.post(f"{TASK}/uploads/{body['id']}/complete", headers=ORIGIN)
     assert completed.status_code == 200, completed.text
@@ -450,7 +449,7 @@ async def upload(
 
 
 async def sent_in_parts(
-    client: httpx.AsyncClient, forge: FakeForge, base: str, path: str, content: bytes
+    client: httpx.AsyncClient, fake: FakeAdapters, base: str, path: str, content: bytes
 ) -> str:
     """A file sent the way an organiser's browser sends one: started, each
     part to its signed address, finished and stored. Returns the upload's id.
@@ -472,7 +471,7 @@ async def sent_in_parts(
         assert signed.status_code == 200, signed.text
         for number, url in signed.json().items():
             start = (int(number) - 1) * size
-            forge.objects.put(url, content[start : start + size])
+            fake.objects.put(url, content[start : start + size])
         parts = (await client.get(f"{base}/{upload}")).json()["parts"]
         finished = await client.post(
             f"{base}/{upload}/finish",

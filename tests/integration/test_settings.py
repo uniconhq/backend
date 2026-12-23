@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 from forge.api.types import Role
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 
 from tests.integration.conftest import CONTEST, ORIGIN, SPRING, TASK, prepared, read, sign_in_as
 
@@ -20,7 +20,7 @@ async def _put(client: httpx.AsyncClient, values: dict[str, Any], token: str | N
 
 
 async def test_saving_the_contests_values_changes_only_what_the_form_changed(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     before = await read(client, f"{CONTEST}/files/contest.yaml")
     read_back = await read(client, f"{CONTEST}/settings")
@@ -38,7 +38,7 @@ async def test_saving_the_contests_values_changes_only_what_the_form_changed(
 
 
 async def test_a_task_reads_its_request_and_saves_it_with_the_task(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     read_back = await read(client, f"{TASK}/request")
     request = read_back["request"]
@@ -65,7 +65,9 @@ async def test_a_task_reads_its_request_and_saves_it_with_the_task(
     assert (stale.status_code, stale.json()["code"]) == (409, "conflict")
 
 
-async def test_a_stale_token_is_a_conflict(client: httpx.AsyncClient, sum_task: FakeForge) -> None:
+async def test_a_stale_token_is_a_conflict(
+    client: httpx.AsyncClient, sum_task: FakeAdapters
+) -> None:
     settings = await read(client, f"{CONTEST}/settings")
     moved = {**settings["values"], "description": "Two hours"}
     assert (await _put(client, moved, settings["token"])).status_code == 200
@@ -77,7 +79,7 @@ async def test_a_stale_token_is_a_conflict(client: httpx.AsyncClient, sum_task: 
 
 
 async def test_a_managers_change_to_an_admin_only_key_is_refused(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await sum_task.orgs.grant_role(8, SPRING, Role.MANAGER)
     await sign_in_as(client, sum_task, 8)
@@ -91,13 +93,15 @@ async def test_a_managers_change_to_an_admin_only_key_is_refused(
 
 
 async def test_two_leaderboards_with_one_key_are_refused_at_that_key(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     settings = await read(client, f"{CONTEST}/settings")
-    board = {"key": "main", "title": "Main"}
+    leaderboard = {"key": "main", "title": "Main"}
 
     refused = await _put(
-        client, {**settings["values"], "leaderboards": [board, board]}, settings["token"]
+        client,
+        {**settings["values"], "leaderboards": [leaderboard, leaderboard]},
+        settings["token"],
     )
 
     assert refused.status_code == 422
@@ -106,7 +110,7 @@ async def test_two_leaderboards_with_one_key_are_refused_at_that_key(
 
 
 async def test_an_observer_reads_the_values_and_may_not_save_them(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     sum_task.add_user(9, "carol")
     await sum_task.orgs.grant_role(9, SPRING, Role.OBSERVER)
@@ -119,7 +123,7 @@ async def test_an_observer_reads_the_values_and_may_not_save_them(
 
 
 async def test_reading_the_settings_needs_a_role_there(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     sum_task.add_user(9, "carol")
     await sign_in_as(client, sum_task, 9)
@@ -130,7 +134,7 @@ async def test_reading_the_settings_needs_a_role_there(
 
 
 async def test_the_settings_say_what_keeps_the_contest_from_opening_and_what_a_way_in_takes(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     settings = await read(client, f"{CONTEST}/settings")
 

@@ -1,4 +1,4 @@
-"""What a contestant is answered with is what forge gives and nothing more,
+"""What an entrant is answered with is what forge gives and nothing more,
 its numbers as exact decimal strings.
 """
 
@@ -42,7 +42,7 @@ def test_a_grading_being_run_carries_its_status_alone() -> None:
     }
 
 
-def test_a_grading_staff_cancelled_carries_their_sentence() -> None:
+def test_a_grading_a_manager_cancelled_carries_their_sentence() -> None:
     result = Result(GRADING, 1, SubmissionState.CANCELLED, "Not counted.")
 
     answer = ResultAnswer.model_validate(result, from_attributes=True).model_dump(mode="json")

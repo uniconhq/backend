@@ -33,7 +33,7 @@ class LeaderboardPlace(BaseModel):
     known, each task's values' trees in the publication the contest resolves
     it against, by name."""
 
-    board: str
+    leaderboard: str
     column: str
     leaderboards: dict[str, dict[str, Tree]] = Field(
         default_factory=dict, max_length=LEADERBOARDS_BOUND

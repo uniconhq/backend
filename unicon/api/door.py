@@ -3,7 +3,7 @@ one for each direction.
 
 Before nginx reads a byte of an upload's body, or serves a download under
 `/-/downloads/`, it makes a side request here with the browser's headers
-(`auth_request`). The answer names where at the forge the bytes go or come
+(`auth_request`). The answer names where at Forgejo the bytes go or come
 from and what credential to present there; nginx swaps that in for whatever
 the browser sent, so the browser never sees either, and a file of any size
 passes through the proxy and never through this process.
@@ -47,8 +47,8 @@ WORKFLOWS = "workflows"
 INPUTS = "inputs"
 RUNS = "runs"
 WORKFLOW_VERSION = re.compile(r"v[1-9][0-9]*")
-PATH_HEADER = "X-Forge-Path"
-AUTHORIZATION_HEADER = "X-Forge-Authorization"
+PATH_HEADER = "X-Forgejo-Path"
+AUTHORIZATION_HEADER = "X-Forgejo-Authorization"
 DISPOSITION_HEADER = "X-Download-Disposition"
 REFUSED = "That upload cannot be sent. Start the upload again."
 DOWNLOAD_REFUSED = "That file cannot be downloaded. Reload the page and try again."
@@ -229,14 +229,14 @@ class Download:
 def _download_of(original_uri: str) -> Download:
     """Each segment is decoded on its own. A segment that decodes to
     something holding a slash is refused, so one file has one address.
-    Whether the file is the caller's to read is the forge's question.
+    Whether the file is the caller's to read is Forgejo's question.
     """
     raw = original_uri.split("?", 1)[0]
     if not raw.startswith(DOWNLOADS):
         raise Forbidden(DOWNLOAD_REFUSED)
     parts = raw.removeprefix(DOWNLOADS).split("/")
     if len(parts) >= 7 and parts[3] == "entrants":
-        return _staff_download(parts)
+        return _organiser_download(parts)
     task_file = len(parts) >= 6 and parts[3] == VERSIONS
     if not task_file and (len(parts) < 5 or not _number(parts[3])):
         raise Forbidden(DOWNLOAD_REFUSED)
@@ -329,7 +329,7 @@ def _input_download_of(original_uri: str) -> InputDownload | None:
     return InputDownload(org, contest, task, number, group, place, decoded[0], path)
 
 
-def _staff_download(parts: list[str]) -> Download:
+def _organiser_download(parts: list[str]) -> Download:
     try:
         entrant = uuid.UUID(parts[4])
     except ValueError:

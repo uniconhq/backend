@@ -1,5 +1,5 @@
 """What the org routes take. Forge checks the org's name; an org's
-description is held to the 255 characters the forge takes.
+description is held to the 255 characters Forgejo takes.
 """
 
 from pydantic import BaseModel, Field

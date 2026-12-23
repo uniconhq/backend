@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 
 class Person(BaseModel):
-    """Someone as another person sees them, by their forge id. Their email
+    """Someone as another person sees them, by their Forgejo id. Their email
     stays out.
     """
 
@@ -37,7 +37,7 @@ class HeldRole(BaseModel):
 
 class Me(BaseModel):
     """The signed-in user and their roles at every scope. `degraded` is set
-    when the forge did not answer and the identity comes from the session.
+    when Forgejo did not answer and the identity comes from the session.
     `workflow_owners` are the owners they may make a workflow under: their
     own username first, then each org they manage.
     """

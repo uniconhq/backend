@@ -212,7 +212,7 @@
         "type": "object"
       },
       "AnnouncementLink": {
-        "description": "The announcement a message names. `title` is none when the message\nno longer reads as the platform wrote it, edited at the forge.",
+        "description": "The announcement a message names. `title` is none when the message\nno longer reads as the platform wrote it, edited at the git host.",
         "properties": {
           "number": {
             "title": "Number",
@@ -718,7 +718,7 @@
         "type": "object"
       },
       "CancelRequest": {
-        "description": "Why staff end the submission, a sentence its contestant reads.",
+        "description": "Why a manager ends the submission, a sentence its entrant reads.",
         "properties": {
           "reason": {
             "title": "Reason",
@@ -894,7 +894,7 @@
         "type": "object"
       },
       "Change": {
-        "description": "One entry of a place's history. `author` is none when the forge knows\nno such account, the change has no author, or the platform made it.",
+        "description": "One entry of a place's history. `author` is none when the git host knows\nno such account, the change has no author, or the platform made it.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -1197,80 +1197,6 @@
         "title": "CheckedFormula",
         "type": "object"
       },
-      "Clarification": {
-        "description": "One question. `asker` is its desk, the entrant's `entrant.<id>`;\n`may_answer` is whether the reader manages its contest.",
-        "properties": {
-          "answered": {
-            "title": "Answered",
-            "type": "boolean"
-          },
-          "asked_at": {
-            "format": "date-time",
-            "title": "Asked At",
-            "type": "string"
-          },
-          "asker": {
-            "title": "Asker",
-            "type": "string"
-          },
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "closed": {
-            "title": "Closed",
-            "type": "boolean"
-          },
-          "contest": {
-            "$ref": "#/components/schemas/ScopeNames"
-          },
-          "may_answer": {
-            "title": "May Answer",
-            "type": "boolean"
-          },
-          "messages": {
-            "items": {
-              "$ref": "#/components/schemas/Message"
-            },
-            "title": "Messages",
-            "type": "array"
-          },
-          "number": {
-            "title": "Number",
-            "type": "integer"
-          },
-          "task": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "contest",
-          "asker",
-          "number",
-          "task",
-          "title",
-          "body",
-          "asked_at",
-          "answered",
-          "closed",
-          "messages",
-          "may_answer"
-        ],
-        "title": "Clarification",
-        "type": "object"
-      },
       "Closed": {
         "description": "The first of these that applies; `not_approved` is for a person who\nholds no approved row, where the task is otherwise open.",
         "enum": [
@@ -1284,7 +1210,7 @@
         "type": "string"
       },
       "CommentRequest": {
-        "description": "One message under a question: a contestant's follow-up or an\norganiser's reply. `idempotency_key` is made once for each message, as a\nsubmit's is, so one sent again is posted once.",
+        "description": "One message under a question: an entrant's follow-up or an\norganiser's reply. `idempotency_key` is made once for each message, as a\nsubmit's is, so one sent again is posted once.",
         "properties": {
           "body": {
             "title": "Body",
@@ -2055,7 +1981,7 @@
         "type": "object"
       },
       "EntrantRef": {
-        "description": "An entrant by its id and the name it is shown under.",
+        "description": "An entrant by its id and the name it is shown under, its own or its\nmember's username, empty when Forgejo gives none.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -2384,7 +2310,7 @@
         "type": "object"
       },
       "FileContent": {
-        "description": "One file at one version, with the token a write presents back. For a\nfile an organiser uploaded, `content` is the pointer to the bytes, never\nopened as text, and `upload` the size and SHA-256 of what it holds.\n`version` is null when the forge names no commit and it was not read at\none. `href` is where the download door serves it: a task's file at\n`version`, a workflow draft's as last saved; null for a contest's file\nand a task's without a version.",
+        "description": "One file at one version, with the token a write presents back. For a\nfile an organiser uploaded, `content` is the pointer to the bytes, never\nopened as text, and `upload` the size and SHA-256 of what it holds.\n`version` is null when Forgejo names no commit and it was not read at\none. `href` is where the download door serves it: a task's file at\n`version`, a workflow draft's as last saved; null for a contest's file\nand a task's without a version.",
         "properties": {
           "content": {
             "title": "Content",
@@ -2491,8 +2417,8 @@
         "title": "FinishedPart",
         "type": "object"
       },
-      "ForgeUrl": {
-        "description": "Where a browser reaches the forge's own pages: sign-in and the account\nsettings. No trailing slash.",
+      "ForgejoUrl": {
+        "description": "Where a browser reaches Forgejo's own pages: sign-in and the account\nsettings. No trailing slash.",
         "properties": {
           "url": {
             "title": "Url",
@@ -2502,7 +2428,7 @@
         "required": [
           "url"
         ],
-        "title": "ForgeUrl",
+        "title": "ForgejoUrl",
         "type": "object"
       },
       "Formula": {
@@ -2552,8 +2478,101 @@
         "title": "FormulaProblem",
         "type": "object"
       },
+      "FreezeRequest": {
+        "description": "Ending the contest's freeze early. Without `confirm` nothing changes,\nand the answer is `confirmation_required` with the words to show.",
+        "properties": {
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "title": "FreezeRequest",
+        "type": "object"
+      },
+      "FreezeState": {
+        "description": "Where the contest's freeze stands: its `from` and `until`, both null with\nno freeze; and, once a manager ended it early, who, null when Forgejo gives\nnone, and when.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "ended_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By Name"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "const": "organisers",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "active",
+          "ended_by",
+          "ended_by_name",
+          "ended_at"
+        ],
+        "title": "FreezeState",
+        "type": "object"
+      },
       "Grading": {
-        "description": "One grading as an organiser managing its task reads it: `latest`, the\nattempt staff cancel or retry; `submitted_by`, the member who sent the\nsubmission; and `automatic`, the platform made it by itself, retrying\nthe attempt before it once that failed.\n\nOn a latest attempt that has not finished with a result, still being\ngraded, a system error or staff cancelled, `last_good` is the latest\nearlier attempt that did, the one its submission counts meanwhile on\nthe leaderboards and to its contestant; null on any other, and when no\nattempt has a result.\n\nAn attempt that is `over_limit` was made to grade a delayed submission\nagain and ended at once, run by nothing, since its entrant had no room\nleft under the task's most submissions: `limit` is that most, null on\nevery other status. On a latest attempt of a submission with no result\nthat reads as `system_error` or `over_limit`, `retry_limit` is the\ntask's most when a retry now would end over the limit, so the retry's\nconfirmation says so before it runs (\"Not graded: the entrant has\nreached the limit of 10 submissions for this task.\"); null otherwise,\nwhen a retry would grade it. `regrade` is the regrade of many the\nattempt belongs to, null for none; `change`, given only on the feed read\nby `regrade`, what that regrade did to the submission. `scored` says\nwhether the grading has scoring, so staff may score it again.",
+        "description": "One grading as an organiser managing its task reads it: `latest`, the\nattempt a manager cancels or retries; `submitted_by`, the member who sent the\nsubmission; and `automatic`, the platform made it by itself, retrying\nthe attempt before it once that failed.\n\nOn a latest attempt that has not finished with a result, still being\ngraded, a system error or a manager cancelled, `last_good` is the latest\nearlier attempt that did, the one its submission counts meanwhile on\nthe leaderboards and to its entrant; null on any other, and when no\nattempt has a result.\n\nAn attempt that is `over_limit` was made to grade a delayed submission\nagain and ended at once, run by nothing, since its entrant had no room\nleft under the task's most submissions: `limit` is that most, null on\nevery other status. On a latest attempt of a submission with no result\nthat reads as `system_error` or `over_limit`, `retry_limit` is the\ntask's most when a retry now would end over the limit, so the retry's\nconfirmation says so before it runs (\"Not graded: the entrant has\nreached the limit of 10 submissions for this task.\"); null otherwise,\nwhen a retry would grade it. `regrade` is the regrade of many the\nattempt belongs to, null for none; `change`, given only on the feed read\nby `regrade`, what that regrade did to the submission. `scored` says\nwhether the grading has scoring, so a manager may score it again.",
         "properties": {
           "attempt": {
             "title": "Attempt",
@@ -2801,9 +2820,9 @@
         "type": "string"
       },
       "Grant": {
-        "description": "What an invite gives once accepted. A contestant place registers the\nperson or puts them in the entrant it names, and lets them in by the\ncontest's invite way.",
+        "description": "What an invite gives once accepted. An entrant place registers the\nperson or puts them in the entrant it names, and lets them in by the\ncontest's invite way.",
         "enum": [
-          "contestant",
+          "entrant",
           "member",
           "admin",
           "manager",
@@ -2927,99 +2946,6 @@
         "title": "HeldRole",
         "type": "object"
       },
-      "HoldRequest": {
-        "description": "Ending the contest's hold early. Without `confirm` nothing changes,\nand the answer is `confirmation_required` with the words to show.",
-        "properties": {
-          "confirm": {
-            "default": false,
-            "title": "Confirm",
-            "type": "boolean"
-          }
-        },
-        "title": "HoldRequest",
-        "type": "object"
-      },
-      "HoldState": {
-        "description": "Where the contest's hold stands: its `from` and `until`, both null with\nno hold; and, once staff ended it early, who, null when the forge gives\nnone, and when.",
-        "properties": {
-          "ended_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ended At"
-          },
-          "ended_by": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ended By"
-          },
-          "ended_by_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ended By Name"
-          },
-          "from": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "From"
-          },
-          "holding": {
-            "title": "Holding",
-            "type": "boolean"
-          },
-          "until": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "const": "staff",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Until"
-          }
-        },
-        "required": [
-          "from",
-          "until",
-          "holding",
-          "ended_by",
-          "ended_by_name",
-          "ended_at"
-        ],
-        "title": "HoldState",
-        "type": "object"
-      },
       "Holder": {
         "description": "Someone holding `role` at the scope asked about, held directly at\n`at_names`: that scope, or a broader one. `may_change` says whether the\ncaller may change or take the role, held here and not above.",
         "properties": {
@@ -3047,7 +2973,7 @@
         "type": "object"
       },
       "InputField": {
-        "description": "One input the contestant gives, with what its form shows: its\n`label`, the task's, else its key, and `max_size`, the most its files\nmay total in bytes. A number input's default is served as its exact\ndigits, as its bounds are.",
+        "description": "One input the entrant gives, with what its form shows: its\n`label`, the task's, else its key, and `max_size`, the most its files\nmay total in bytes. A number input's default is served as its exact\ndigits, as its bounds are.",
         "properties": {
           "default": {
             "anyOf": [
@@ -3217,7 +3143,7 @@
         "type": "object"
       },
       "Invite": {
-        "description": "An invite: the title of the contest it is at or under, null at an org;\nwhat it grants, a place in a contest (`contestant`), a member's place in\nan entrant (`member`) or an organiser role; and what became of its mail:\n`waiting`, `sent`, `failed`, or `off` where the deployment sends no mail.\n`may_change` says whether the caller may send it again or withdraw it.",
+        "description": "An invite: the title of the contest it is at or under, null at an org;\nwhat it grants, a place in a contest (`entrant`), a member's place in\nan entrant (`member`) or an organiser role; and what became of its mail:\n`waiting`, `sent`, `failed`, or `off` where the deployment sends no mail.\n`may_change` says whether the caller may send it again or withdraw it.",
         "properties": {
           "contest_title": {
             "anyOf": [
@@ -3397,7 +3323,7 @@
               "admin",
               "manager",
               "observer",
-              "contestant"
+              "entrant"
             ],
             "title": "Grants",
             "type": "string"
@@ -3526,8 +3452,12 @@
         "type": "object"
       },
       "Leaderboard": {
-        "description": "One leaderboard as the caller reads it: the sort keys `dropped`,\nhidden on a row served or not listed, its rows cut to its audience, and\n`held_from`, null when the hold holds nothing for the caller. `staff`\nsays the caller reads it as staff, who alone are told a header's\nbounds.",
+        "description": "One leaderboard as the caller reads it: the sort keys `dropped`,\nhidden on a row served or not listed, its rows cut to its audience, and\n`frozen_from`, null when nothing is frozen for the caller. `as_organiser`\nsays the caller reads it as an organiser, and organisers alone are told a header's\nbounds.",
         "properties": {
+          "as_organiser": {
+            "title": "As Organiser",
+            "type": "boolean"
+          },
           "audience": {
             "$ref": "#/components/schemas/LeaderboardAudience"
           },
@@ -3538,14 +3468,7 @@
             "title": "Dropped",
             "type": "array"
           },
-          "headers": {
-            "items": {
-              "$ref": "#/components/schemas/Header"
-            },
-            "title": "Headers",
-            "type": "array"
-          },
-          "held_from": {
+          "frozen_from": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -3555,7 +3478,14 @@
                 "type": "null"
               }
             ],
-            "title": "Held From"
+            "title": "Frozen From"
+          },
+          "headers": {
+            "items": {
+              "$ref": "#/components/schemas/Header"
+            },
+            "title": "Headers",
+            "type": "array"
           },
           "key": {
             "title": "Key",
@@ -3575,10 +3505,6 @@
             "title": "Sort",
             "type": "array"
           },
-          "staff": {
-            "title": "Staff",
-            "type": "boolean"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -3591,15 +3517,15 @@
           "headers",
           "sort",
           "dropped",
-          "held_from",
+          "frozen_from",
           "rows",
-          "staff"
+          "as_organiser"
         ],
         "title": "Leaderboard",
         "type": "object"
       },
       "LeaderboardAudience": {
-        "description": "Who a leaderboard is for: `staff`, `entrants` or `everyone`, and which\n`rows` they are given: `all`, `own`, or a number of top rows.",
+        "description": "Who a leaderboard is for: `organisers`, `entrants` or `everyone`, and which\n`rows` they are given: `all`, `own`, or a number of top rows.",
         "properties": {
           "rows": {
             "anyOf": [
@@ -3618,7 +3544,7 @@
           },
           "who": {
             "enum": [
-              "staff",
+              "organisers",
               "entrants",
               "everyone"
             ],
@@ -3634,7 +3560,7 @@
         "type": "object"
       },
       "LeaderboardCell": {
-        "description": "One listed column of a row: its `number`, null when missing, hidden,\nwaiting or text; its `text`, null when it is a number, missing or an\noutcome's word; whether it is `hidden` from the caller, told only on the\ncaller's own row and to staff and false elsewhere; and `counted` and\n`waiting`, both null unless the row is the caller's own or they are\nstaff.",
+        "description": "One listed column of a row: its `number`, null when missing, hidden,\nwaiting or text; its `text`, null when it is a number, missing or an\noutcome's word; whether it is `hidden` from the caller, told only on the\ncaller's own row and to organisers and false elsewhere; and `counted` and\n`waiting`, both null unless the row is the caller's own or they are\norganisers.",
         "properties": {
           "column": {
             "title": "Column",
@@ -3722,7 +3648,7 @@
         "type": "object"
       },
       "LeaderboardDiff": {
-        "description": "One leaderboard that reads the regraded task, directly or through another\nleaderboard's column, as staff read it, every row and cell and no hold;\n`unread` with no rows when the publication the results counted under\nbefore no longer reads, so there is nothing to compare.",
+        "description": "One leaderboard that reads the regraded task, directly or through another\nleaderboard's column, as organisers read it, every row and cell and no freeze;\n`unread` with no rows when the publication the results counted under\nbefore no longer reads, so there is nothing to compare.",
         "properties": {
           "headers": {
             "items": {
@@ -3772,12 +3698,12 @@
       "LeaderboardPlace": {
         "description": "A leaderboard's column's place: the contest's tasks, by id; and, when\nknown, each task's values' trees in the publication the contest resolves\nit against, by name.",
         "properties": {
-          "board": {
-            "title": "Board",
-            "type": "string"
-          },
           "column": {
             "title": "Column",
+            "type": "string"
+          },
+          "leaderboard": {
+            "title": "Leaderboard",
             "type": "string"
           },
           "leaderboards": {
@@ -3813,14 +3739,14 @@
           }
         },
         "required": [
-          "board",
+          "leaderboard",
           "column"
         ],
         "title": "LeaderboardPlace",
         "type": "object"
       },
       "LeaderboardRow": {
-        "description": "A row on the leaderboard: its place, shared by rows equal on every sort\nkey, null on a leaderboard with no `sort`, when a sort key was dropped for\nthe caller, and on a leaderboard showing them only their own row;\n`held`, how many of its submissions the hold keeps from the caller; and\n`grading`, how many of its submissions still grade, null unless the row\nis the caller's own or they are staff.",
+        "description": "A row on the leaderboard: its place, shared by rows equal on every sort\nkey, null on a leaderboard with no `sort`, when a sort key was dropped for\nthe caller, and on a leaderboard showing them only their own row;\n`frozen`, how many of its submissions the freeze keeps from the caller; and\n`grading`, how many of its submissions still grade, null unless the row\nis the caller's own or they read it as an organiser.",
         "properties": {
           "cells": {
             "items": {
@@ -3828,6 +3754,13 @@
             },
             "title": "Cells",
             "type": "array"
+          },
+          "entrant": {
+            "$ref": "#/components/schemas/EntrantRef"
+          },
+          "frozen": {
+            "title": "Frozen",
+            "type": "integer"
           },
           "grading": {
             "anyOf": [
@@ -3840,10 +3773,6 @@
             ],
             "title": "Grading"
           },
-          "held": {
-            "title": "Held",
-            "type": "integer"
-          },
           "place": {
             "anyOf": [
               {
@@ -3854,39 +3783,16 @@
               }
             ],
             "title": "Place"
-          },
-          "row": {
-            "$ref": "#/components/schemas/LeaderboardRowOwner"
           }
         },
         "required": [
           "place",
-          "row",
+          "entrant",
           "cells",
-          "held",
+          "frozen",
           "grading"
         ],
         "title": "LeaderboardRow",
-        "type": "object"
-      },
-      "LeaderboardRowOwner": {
-        "description": "Whose a row is: an entrant, and the name it is shown under, its own or\nits member's username, empty when the forge gives none.",
-        "properties": {
-          "entrant": {
-            "format": "uuid",
-            "title": "Entrant",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "entrant",
-          "name"
-        ],
-        "title": "LeaderboardRowOwner",
         "type": "object"
       },
       "LimitSource": {
@@ -4047,7 +3953,7 @@
         "type": "string"
       },
       "Marks": {
-        "description": "The marks the caller's row holds on a task, frozen after the row's close\non the task.",
+        "description": "The marks the caller's entrant holds on a task, frozen after the entrant's\nclose on the task.",
         "properties": {
           "closes_at": {
             "format": "date-time",
@@ -4080,7 +3986,7 @@
         "type": "object"
       },
       "Me": {
-        "description": "The signed-in user and their roles at every scope. `degraded` is set\nwhen the forge did not answer and the identity comes from the session.\n`workflow_owners` are the owners they may make a workflow under: their\nown username first, then each org they manage.",
+        "description": "The signed-in user and their roles at every scope. `degraded` is set\nwhen Forgejo did not answer and the identity comes from the session.\n`workflow_owners` are the owners they may make a workflow under: their\nown username first, then each org they manage.",
         "properties": {
           "contests": {
             "items": {
@@ -4780,7 +4686,7 @@
         "type": "object"
       },
       "OrganisedResult": {
-        "description": "A submission's grading as organisers read it beside the grading\nitself: the payload its contestant reads, with everything filled in as\nonce the task has revealed. `status` is the grading's own, as in the\ngradings routes.",
+        "description": "A submission's grading as organisers read it beside the grading\nitself: the payload its entrant reads, with everything filled in as\nonce the task has revealed. `status` is the grading's own, as in the\ngradings routes.",
         "properties": {
           "attempt": {
             "title": "Attempt",
@@ -4997,7 +4903,7 @@
         "type": "object"
       },
       "Person": {
-        "description": "Someone as another person sees them, by their forge id. Their email\nstays out.",
+        "description": "Someone as another person sees them, by their Forgejo id. Their email\nstays out.",
         "properties": {
           "avatar_url": {
             "anyOf": [
@@ -5598,7 +5504,7 @@
             "$ref": "#/components/schemas/Announcement"
           },
           "question": {
-            "$ref": "#/components/schemas/Clarification"
+            "$ref": "#/components/schemas/Question"
           }
         },
         "required": [
@@ -5734,7 +5640,7 @@
         "type": "object"
       },
       "Publication": {
-        "description": "One publication. Which workflow each of its workflow names was at the\nforge stays out. Once `check` is `refused`, `failed_checks` lists each\nof the task's checks that did not get what it expects, empty otherwise.",
+        "description": "One publication. Which workflow each of its workflow names was at\nForgejo stays out. Once `check` is `refused`, `failed_checks` lists each\nof the task's checks that did not get what it expects, empty otherwise.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -5895,6 +5801,80 @@
         "title": "PutBack",
         "type": "object"
       },
+      "Question": {
+        "description": "One question. `asker` is its desk, the entrant's `entrant.<id>`;\n`may_answer` is whether the reader manages its contest.",
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "boolean"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asker": {
+            "title": "Asker",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "contest": {
+            "$ref": "#/components/schemas/ScopeNames"
+          },
+          "may_answer": {
+            "title": "May Answer",
+            "type": "boolean"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contest",
+          "asker",
+          "number",
+          "task",
+          "title",
+          "body",
+          "asked_at",
+          "answered",
+          "closed",
+          "messages",
+          "may_answer"
+        ],
+        "title": "Question",
+        "type": "object"
+      },
       "QuestionRequest": {
         "description": "A question's title and text, and the name of the task it is about,\nwhen it is about one released to the asker. `idempotency_key` is made\nonce for each question, as a submit's is, so one sent again is asked once.",
         "properties": {
@@ -5959,16 +5939,16 @@
         "title": "QueueDepth",
         "type": "object"
       },
-      "QueueRow": {
-        "description": "A row in a task's grading queue: when the task closed for it, its\nextension included, and the submissions its cells counted, oldest first.",
+      "QueuedEntrant": {
+        "description": "An entrant in a task's grading queue: when the task closed for them, their\nextension included, and the submissions their cells counted, oldest first.",
         "properties": {
           "closed_at": {
             "format": "date-time",
             "title": "Closed At",
             "type": "string"
           },
-          "row": {
-            "$ref": "#/components/schemas/LeaderboardRowOwner"
+          "entrant": {
+            "$ref": "#/components/schemas/EntrantRef"
           },
           "submissions": {
             "items": {
@@ -5979,11 +5959,11 @@
           }
         },
         "required": [
-          "row",
+          "entrant",
           "closed_at",
           "submissions"
         ],
-        "title": "QueueRow",
+        "title": "QueuedEntrant",
         "type": "object"
       },
       "QueuedMark": {
@@ -6035,7 +6015,7 @@
         "type": "object"
       },
       "QueuedSubmission": {
-        "description": "A submission a row's cells counted, with each of the task's `entered`\nvalues and its mark, in the task's order.",
+        "description": "A submission an entrant's cells counted, with each of the task's `entered`\nvalues and its mark, in the task's order.",
         "properties": {
           "counted_by": {
             "items": {
@@ -6103,13 +6083,13 @@
           "code": {
             "enum": [
               "registration_closed",
-              "is_staff",
+              "is_organiser",
               "already_registered",
               "invite_required",
               "wrong_invite_code",
               "domain_not_allowed",
               "contest_full",
-              "forge_unavailable"
+              "forgejo_unavailable"
             ],
             "title": "Code",
             "type": "string"
@@ -6257,7 +6237,7 @@
         "type": "object"
       },
       "RegradeSummary": {
-        "description": "A task's latest regrade of many as the contest's page shows it, \"Regrade\nof A: 120 graded\": `label`, the letter of its place in the contest's\n`tasks`, null once the contest no longer lists it; `cause`, a staff\n`rejudge` or the `save` that published `publication`;\n`started_by_name`, null when the forge does not say; and how many it\n`graded`, finishing with a result (`regraded` and `new` together). It\nstays until a newer regrade of the task replaces it or a manager of the\ntask dismisses it.",
+        "description": "A task's latest regrade of many as the contest's page shows it, \"Regrade\nof A: 120 graded\": `label`, the letter of its place in the contest's\n`tasks`, null once the contest no longer lists it; `cause`, a organisers\n`rejudge` or the `save` that published `publication`;\n`started_by_name`, null when Forgejo does not say; and how many it\n`graded`, finishing with a result (`regraded` and `new` together). It\nstays until a newer regrade of the task replaces it or a manager of the\ntask dismisses it.",
         "properties": {
           "cause": {
             "$ref": "#/components/schemas/RegradeCause"
@@ -6499,7 +6479,7 @@
         "type": "object"
       },
       "Result": {
-        "description": "The attempt of a submission's grading that counts, as its contestant\nsees it: the latest that finished with a result, as the leaderboards\ncount it, so a regrade under way, a failure or a cancel leaves the\nresult as it was, and while none has, the latest. Its status is in the\ncontestant's words: `delayed` while it has no result and its grading\nfailed on the platform's side; organisers read the grading's own status\nin the gradings routes. A `delayed` one is tried again once by itself,\nand then waits for staff, who grade it again or end it: then it is\n`cancelled`, with `reason`, the sentence they gave. A delayed one is\ngraded again only while its entrant's submissions with a result, those\nwaiting that are not delayed, and the delayed ones made before it are\nfewer than the task's most, so the first ones to get a result count,\nand otherwise it is `over_limit`, with `limit`, the most it reached.\n\nThe moments of `show` are separate, so a release before the deadline\nshows `after_release`'s and not `after_deadline`'s. `compiled` is 1, or\n0 when the entrant's code did not compile, while `outputs` lists it,\nnull while its compile is still to run. A task with nothing shown during\nthe contest is `submitted` until the reveal. A grading whose runs failed\nfor the platform is `delayed` with the runs it gave, a value reading one\nof them `waiting`; before the reveal, one that failed only on runs its\nentrant is not shown is `graded`. `reveal_at` is when the task reveals,\nuntil then, as what its entrant reads changes then with no grading's\nchange to say so, so a page open on it reads it again then; null once\nit has revealed.",
+        "description": "The attempt of a submission's grading that counts, as its entrant\nsees it: the latest that finished with a result, as the leaderboards\ncount it, so a regrade under way, a failure or a cancel leaves the\nresult as it was, and while none has, the latest. Its status is in the\nentrant's words: `delayed` while it has no result and its grading\nfailed on the platform's side; organisers read the grading's own status\nin the gradings routes. A `delayed` one is tried again once by itself,\nand then waits for a manager, who grades it again or ends it: then it is\n`cancelled`, with `reason`, the sentence they gave. A delayed one is\ngraded again only while its entrant's submissions with a result, those\nwaiting that are not delayed, and the delayed ones made before it are\nfewer than the task's most, so the first ones to get a result count,\nand otherwise it is `over_limit`, with `limit`, the most it reached.\n\nThe moments of `show` are separate, so a release before the deadline\nshows `after_release`'s and not `after_deadline`'s. `compiled` is 1, or\n0 when the entrant's code did not compile, while `outputs` lists it,\nnull while its compile is still to run. A task with nothing shown during\nthe contest is `submitted` until the reveal. A grading whose runs failed\nfor the platform is `delayed` with the runs it gave, a value reading one\nof them `waiting`; before the reveal, one that failed only on runs its\nentrant is not shown is `graded`. `reveal_at` is when the task reveals,\nuntil then, as what its entrant reads changes then with no grading's\nchange to say so, so a page open on it reads it again then; null once\nit has revealed.",
         "properties": {
           "attempt": {
             "title": "Attempt",
@@ -6628,7 +6608,7 @@
         "type": "object"
       },
       "ResultsAction": {
-        "description": "One staff action on a task's results. `by_name` is null when the\nforge does not say.",
+        "description": "One manager's action on a task's results. `by_name` is null when\nForgejo does not say.",
         "properties": {
           "action": {
             "enum": [
@@ -6780,6 +6760,9 @@
             "title": "Cells",
             "type": "array"
           },
+          "entrant": {
+            "$ref": "#/components/schemas/EntrantRef"
+          },
           "place_after": {
             "anyOf": [
               {
@@ -6808,13 +6791,10 @@
             },
             "title": "Regrading",
             "type": "array"
-          },
-          "row": {
-            "$ref": "#/components/schemas/LeaderboardRowOwner"
           }
         },
         "required": [
-          "row",
+          "entrant",
           "place_before",
           "place_after",
           "cells",
@@ -6982,7 +6962,7 @@
         "type": "object"
       },
       "RunValue": {
-        "description": "One value of a task's scoring as its reader sees it: its `number`,\nnull when it is missing, waiting or text; its `text`, null when it is a\nnumber, missing or waiting, or an outcome; whether it is `waiting` for\nstaff, which an entrant reads as \"being checked\", told only once the\nruns it waits on are shown; and whether it is `self_reported`, reading a\ncolumn the entrant could set. Organisers also read the first moment\n`show` lists it under, null when never, what it read, and, for a value\nwhose program gave no number, why (`error`); each is null for an\nentrant.",
+        "description": "One value of a task's scoring as its reader sees it: its `number`,\nnull when it is missing, waiting or text; its `text`, null when it is a\nnumber, missing or waiting, or an outcome; whether it is `waiting` for\norganisers, which an entrant reads as \"being checked\", told only once the\nruns it waits on are shown; and whether it is `self_reported`, reading a\ncolumn the entrant could set. Organisers also read the first moment\n`show` lists it under, null when never, what it read, and, for a value\nwhose program gave no number, why (`error`); each is null for an\nentrant.",
         "properties": {
           "error": {
             "anyOf": [
@@ -7518,7 +7498,7 @@
         "type": "object"
       },
       "ShowPreview": {
-        "description": "What an entrant would be shown at `moment` of a made-up graded\nsubmission under the draft (`result`). `hidden` counts the runs staff\nread that the entrant would not be shown, which no entrant is told.",
+        "description": "What an entrant would be shown at `moment` of a made-up graded\nsubmission under the draft (`result`). `hidden` counts the runs organisers\nread that the entrant would not be shown, which no entrant is told.",
         "properties": {
           "hidden": {
             "title": "Hidden",
@@ -7571,7 +7551,7 @@
         "type": "object"
       },
       "ShowPreviewRequest": {
-        "description": "A staff preview of a draft `show`: the draft, as `scoring.show` in\n`task.yaml` holds it, and the moment to read it at.",
+        "description": "An organisers' preview of a draft `show`: the draft, as `scoring.show` in\n`task.yaml` holds it, and the moment to read it at.",
         "properties": {
           "moment": {
             "enum": [
@@ -7725,7 +7705,7 @@
         "type": "object"
       },
       "Slot": {
-        "description": "`ready` is true for a file the forge already holds, which is sent\nagain by sending nothing.",
+        "description": "`ready` is true for a file the git host already holds, which is sent\nagain by sending nothing.",
         "properties": {
           "expires_at": {
             "format": "date-time",
@@ -7879,8 +7859,11 @@
         "type": "object"
       },
       "SubmissionChange": {
-        "description": "One submission a regrade changed: `grading` is its latest attempt of\nthe regrade, and `row` whose it is, since numbers are each entrant's own.",
+        "description": "One submission a regrade changed: `grading` is its latest attempt of\nthe regrade, and `entrant` whose it is, since numbers are each entrant's own.",
         "properties": {
+          "entrant": {
+            "$ref": "#/components/schemas/EntrantRef"
+          },
           "grading": {
             "format": "uuid",
             "title": "Grading",
@@ -7889,9 +7872,6 @@
           "number": {
             "title": "Number",
             "type": "integer"
-          },
-          "row": {
-            "$ref": "#/components/schemas/LeaderboardRowOwner"
           },
           "values": {
             "items": {
@@ -7903,7 +7883,7 @@
         },
         "required": [
           "grading",
-          "row",
+          "entrant",
           "number",
           "values"
         ],
@@ -7911,7 +7891,7 @@
         "type": "object"
       },
       "SubmissionState": {
-        "description": "Where a submission stands as its contestant is told, in words that\nsay nothing of the CI's stages. A run task's submission with no run\nshown during the contest is `submitted` once graded and until the task\nreveals, since `graded` would read as nothing run.",
+        "description": "Where a submission stands as its entrant is told, in words that\nsay nothing of the CI's stages. A run task's submission with no run\nshown during the contest is `submitted` once graded and until the task\nreveals, since `graded` would read as nothing run.",
         "enum": [
           "queued",
           "grading",
@@ -8053,7 +8033,7 @@
         "type": "object"
       },
       "SubmittedInput": {
-        "description": "What a contestant gives for one input. A number is given as the text\nof its plain decimal digits, so it is checked and written exactly, never\nread into a float on the way.",
+        "description": "What an entrant gives for one input. A number is given as the text\nof its plain decimal digits, so it is checked and written exactly, never\nread into a float on the way.",
         "properties": {
           "parts": {
             "additionalProperties": {
@@ -9043,7 +9023,7 @@
         "type": "object"
       },
       "UploadInfo": {
-        "description": "The size and SHA-256 of the bytes the forge's large-file store keeps\nfor an upload. Its commit holds the pointer to them, which is what\n`content` and `size` describe.",
+        "description": "The size and SHA-256 of the bytes the git host's large-file store keeps\nfor an upload. Its commit holds the pointer to them, which is what\n`content` and `size` describe.",
         "properties": {
           "digest": {
             "title": "Digest",
@@ -9062,7 +9042,7 @@
         "type": "object"
       },
       "UploadRequest": {
-        "description": "One file to upload for the task's contestant input `input`: where it\ngoes under the input, one name for a file input and a path of names for\na folder input.\n\nThe digest is what the forge checks the bytes against as they arrive, so\na file that changed between being read and being sent is refused there\nrather than committed.",
+        "description": "One file to upload for the task's entrant input `input`: where it\ngoes under the input, one name for a file input and a path of names for\na folder input.\n\nThe digest is what Forgejo checks the bytes against as they arrive, so\na file that changed between being read and being sent is refused there\nrather than committed.",
         "properties": {
           "content_type": {
             "anyOf": [
@@ -9795,22 +9775,22 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Land back from the forge",
+        "summary": "Land back from Forgejo",
         "tags": [
           "auth"
         ]
       }
     },
-    "/api/v1/auth/forge-url": {
+    "/api/v1/auth/forgejo-url": {
       "get": {
-        "description": "The account lives at the forge, so the app links there for the\npassword, the email and two-factor, and signs the browser out there too.\nServed here rather than built into the app, so one image fits every\ndeployment.",
-        "operationId": "getForgeUrl",
+        "description": "The account lives at Forgejo, so the app links there for the\npassword, the email and two-factor, and signs the browser out there too.\nServed here rather than built into the app, so one image fits every\ndeployment.",
+        "operationId": "getForgejoUrl",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForgeUrl"
+                  "$ref": "#/components/schemas/ForgejoUrl"
                 }
               }
             },
@@ -9827,7 +9807,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Where a browser reaches the forge's own pages",
+        "summary": "Where a browser reaches Forgejo's own pages",
         "tags": [
           "auth"
         ]
@@ -9871,7 +9851,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Start a sign-in through the forge",
+        "summary": "Start a sign-in through Forgejo",
         "tags": [
           "auth"
         ]
@@ -9926,7 +9906,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Where to create a forge account, when sign-up is open",
+        "summary": "Where to create a Forgejo account, when sign-up is open",
         "tags": [
           "auth"
         ]
@@ -10000,10 +9980,10 @@
         ]
       }
     },
-    "/api/v1/events/forge": {
+    "/api/v1/events/forgejo": {
       "post": {
         "description": "The signature is the hex HMAC-SHA256 of the raw body under the event\nsecret, in the first of forge's signature headers the request carries,\n`X-Forgejo-Signature` and then `X-Gitea-Signature`; the event's kind is\nin `X-Forgejo-Event` or `X-Gitea-Event`.",
-        "operationId": "receiveForgeEvent",
+        "operationId": "receiveForgejoEvent",
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -10132,7 +10112,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Delete the account at the forge",
+        "summary": "Delete the account at Forgejo",
         "tags": [
           "me"
         ]
@@ -10185,7 +10165,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Deactivate the account at the forge",
+        "summary": "Deactivate the account at Forgejo",
         "tags": [
           "me"
         ]
@@ -10193,7 +10173,7 @@
     },
     "/api/v1/me/invites": {
       "get": {
-        "description": "Pending ones, lapsed ones flagged, including any sent to an address the\nforge has confirmed is theirs.",
+        "description": "Pending ones, expired ones flagged, including any sent to an address\nForgejo has confirmed is theirs.",
         "operationId": "listMyInvites",
         "responses": {
           "200": {
@@ -10509,7 +10489,7 @@
     },
     "/api/v1/orgs/{org}": {
       "get": {
-        "description": "As they stand at the forge; `display_name` is null while the org has\nnone of its own.",
+        "description": "As they stand at Forgejo; `display_name` is null while the org has\nnone of its own.",
         "operationId": "getOrg",
         "parameters": [
           {
@@ -10590,53 +10570,6 @@
         "summary": "Change the org's description and display name",
         "tags": [
           "orgs"
-        ]
-      }
-    },
-    "/api/v1/orgs/{org}/clarifications": {
-      "get": {
-        "description": "Oldest first, each only where the caller observes its contest.",
-        "operationId": "listClarificationInbox",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Clarification"
-                  },
-                  "title": "Response Listclarificationinbox",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Every question still open across the org",
-        "tags": [
-          "clarifications"
         ]
       }
     },
@@ -11095,360 +11028,6 @@
         "summary": "Reopen a closed announcement, which its readers see again",
         "tags": [
           "announcements"
-        ]
-      }
-    },
-    "/api/v1/orgs/{org}/contests/{contest}/clarifications": {
-      "get": {
-        "description": "Oldest first.",
-        "operationId": "listContestClarifications",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Clarification"
-                  },
-                  "title": "Response Listcontestclarifications",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Every question of the contest, answered ones included",
-        "tags": [
-          "clarifications"
-        ]
-      }
-    },
-    "/api/v1/orgs/{org}/contests/{contest}/clarifications/{asker}/{number}/announcement": {
-      "post": {
-        "description": "On the task the question names, or, when it names none or that task\nis withdrawn, on the contest, pointing at the question, which stays\nprivate. The question is marked answered unless `mark` is false. Sent\nagain after a failure part way, it finishes the announcement it posted\nrather than posting a second.",
-        "operationId": "answerQuestionPublicly",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "asker",
-            "required": true,
-            "schema": {
-              "title": "Asker",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number",
-            "required": true,
-            "schema": {
-              "title": "Number",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PublicAnswerRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicAnswer"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Turn an answer into an announcement every contestant reads",
-        "tags": [
-          "clarifications"
-        ]
-      }
-    },
-    "/api/v1/orgs/{org}/contests/{contest}/clarifications/{asker}/{number}/answered": {
-      "delete": {
-        "description": "Unmarking one that is not marked changes nothing.",
-        "operationId": "unmarkQuestionAnswered",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "asker",
-            "required": true,
-            "schema": {
-              "title": "Asker",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number",
-            "required": true,
-            "schema": {
-              "title": "Number",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Clarification"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Take the answered mark off a question, opening it again",
-        "tags": [
-          "clarifications"
-        ]
-      },
-      "put": {
-        "description": "With or without a reply first; marking a marked one changes nothing.",
-        "operationId": "markQuestionAnswered",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "asker",
-            "required": true,
-            "schema": {
-              "title": "Asker",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number",
-            "required": true,
-            "schema": {
-              "title": "Number",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Clarification"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Mark a question answered, closing it",
-        "tags": [
-          "clarifications"
-        ]
-      }
-    },
-    "/api/v1/orgs/{org}/contests/{contest}/clarifications/{asker}/{number}/replies": {
-      "post": {
-        "description": "Posted as the caller.",
-        "operationId": "replyToQuestion",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "asker",
-            "required": true,
-            "schema": {
-              "title": "Asker",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number",
-            "required": true,
-            "schema": {
-              "title": "Number",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReplyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Clarification"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Reply to a question, marking it answered or not",
-        "tags": [
-          "clarifications"
         ]
       }
     },
@@ -12011,6 +11590,119 @@
         ]
       }
     },
+    "/api/v1/orgs/{org}/contests/{contest}/freeze": {
+      "get": {
+        "operationId": "getFreeze",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreezeState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Where the contest's freeze stands",
+        "tags": [
+          "freeze"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/freeze/end": {
+      "post": {
+        "description": "Without `confirm`, nothing changes and the answer is\n`confirmation_required` with `action` `end_freeze`. A freeze already ended\nor not started yet answers as it stands; a contest with no freeze is\n`not_found`.",
+        "operationId": "endFreeze",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FreezeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreezeState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "End the contest's freeze early",
+        "tags": [
+          "freeze"
+        ]
+      }
+    },
     "/api/v1/orgs/{org}/contests/{contest}/gradings": {
       "get": {
         "description": "Of the contest's tasks the caller observes. Every attempt is a row of\nits own, so a submission graded again shows more than once unless\n`latest` is set; `status=system_error&latest=true` gives the failed\ngradings the queue's `failed` counts. A task, username or entrant the\ncontest does not have gives no rows.\n\nWith `regrade`, it lists that regrade's gradings, one per submission,\neach with `change`; `task`, `status`, `latest` and `before` are not read\nwith it.\n`change` without `regrade` gives no rows.",
@@ -12268,7 +11960,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "How many of the contest's gradings wait for a machine or for staff",
+        "summary": "How many of the contest's gradings wait for a machine or for a manager",
         "tags": [
           "gradings"
         ]
@@ -12276,7 +11968,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/gradings/regrades": {
       "get": {
-        "description": "A staff rejudge or the regrade a save that changed how the task\ngrades started, until a newer regrade of the task replaces it or a\nmanager of the task dismisses it. Each summary's `id` reads its\ngradings on the feed, `?regrade=<id>`.",
+        "description": "A manager's rejudge or the regrade a save that changed how the task\ngrades started, until a newer regrade of the task replaces it or a\nmanager of the task dismisses it. Each summary's `id` reads its\ngradings on the feed, `?regrade=<id>`.",
         "operationId": "listContestRegrades",
         "parameters": [
           {
@@ -12400,119 +12092,6 @@
         "summary": "Every change, newest first",
         "tags": [
           "files"
-        ]
-      }
-    },
-    "/api/v1/orgs/{org}/contests/{contest}/hold": {
-      "get": {
-        "operationId": "getHold",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HoldState"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "Where the contest's hold stands",
-        "tags": [
-          "hold"
-        ]
-      }
-    },
-    "/api/v1/orgs/{org}/contests/{contest}/hold/end": {
-      "post": {
-        "description": "Without `confirm`, nothing changes and the answer is\n`confirmation_required` with `action` `end_hold`. A hold already ended\nor not started yet answers as it stands; a contest with no hold is\n`not_found`.",
-        "operationId": "endHold",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "org",
-            "required": true,
-            "schema": {
-              "title": "Org",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "contest",
-            "required": true,
-            "schema": {
-              "title": "Contest",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HoldRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HoldState"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "An error, as an RFC 9457 problem document. `code` names it."
-          }
-        },
-        "summary": "End the contest's hold early",
-        "tags": [
-          "hold"
         ]
       }
     },
@@ -13609,7 +13188,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/organise/entrants/{entrant_id}/reopen": {
       "post": {
-        "description": "It takes a place again, so a full contest refuses it with\n`contest_full`, and a member who holds a role at the contest by now with\n`is_staff`.",
+        "description": "It takes a place again, so a full contest refuses it with\n`contest_full`, and a member who holds a role at the contest by now with\n`is_organiser`.",
         "operationId": "reopenEntrant",
         "parameters": [
           {
@@ -13666,6 +13245,360 @@
         "summary": "Take a rejection back, leaving the entrant pending",
         "tags": [
           "entrants"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/organise/questions": {
+      "get": {
+        "description": "Oldest first.",
+        "operationId": "listContestQuestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Question"
+                  },
+                  "title": "Response Listcontestquestions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Every question of the contest, answered ones included",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/organise/questions/{asker}/{number}/announcement": {
+      "post": {
+        "description": "On the task the question names, or, when it names none or that task\nis withdrawn, on the contest, pointing at the question, which stays\nprivate. The question is marked answered unless `mark` is false. Sent\nagain after a failure part way, it finishes the announcement it posted\nrather than posting a second.",
+        "operationId": "answerQuestionPublicly",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asker",
+            "required": true,
+            "schema": {
+              "title": "Asker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Turn an answer into an announcement every entrant reads",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/organise/questions/{asker}/{number}/answered": {
+      "delete": {
+        "description": "Unmarking one that is not marked changes nothing.",
+        "operationId": "unmarkQuestionAnswered",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asker",
+            "required": true,
+            "schema": {
+              "title": "Asker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Take the answered mark off a question, opening it again",
+        "tags": [
+          "questions"
+        ]
+      },
+      "put": {
+        "description": "With or without a reply first; marking a marked one changes nothing.",
+        "operationId": "markQuestionAnswered",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asker",
+            "required": true,
+            "schema": {
+              "title": "Asker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Mark a question answered, closing it",
+        "tags": [
+          "questions"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/organise/questions/{asker}/{number}/replies": {
+      "post": {
+        "description": "Posted as the caller.",
+        "operationId": "replyToQuestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asker",
+            "required": true,
+            "schema": {
+              "title": "Asker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Reply to a question, marking it answered or not",
+        "tags": [
+          "questions"
         ]
       }
     },
@@ -13755,7 +13688,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Clarification"
+                    "$ref": "#/components/schemas/Question"
                   },
                   "title": "Response Listmyquestions",
                   "type": "array"
@@ -13777,7 +13710,7 @@
         },
         "summary": "The caller's own questions in the contest",
         "tags": [
-          "clarifications"
+          "questions"
         ]
       },
       "post": {
@@ -13818,7 +13751,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Clarification"
+                  "$ref": "#/components/schemas/Question"
                 }
               }
             },
@@ -13837,7 +13770,7 @@
         },
         "summary": "Ask the organisers a question, privately",
         "tags": [
-          "clarifications"
+          "questions"
         ]
       }
     },
@@ -13889,7 +13822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Clarification"
+                  "$ref": "#/components/schemas/Question"
                 }
               }
             },
@@ -13908,7 +13841,7 @@
         },
         "summary": "Comment again on one's own question",
         "tags": [
-          "clarifications"
+          "questions"
         ]
       }
     },
@@ -14954,7 +14887,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "How many gradings the task has, and how many wait for a machine or for staff",
+        "summary": "How many gradings the task has, and how many wait for a machine or for a manager",
         "tags": [
           "gradings"
         ]
@@ -14962,7 +14895,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/gradings/{grading}/cancel": {
       "post": {
-        "description": "For when a regrade would only repeat the fault. `cancel_reason` is\nthe sentence its contestant reads, and the grading keeps its `error`. A\ngrading that is not a system error is `wrong_status`, and an earlier\nattempt of a submission graded again `conflict`, since the latest is\nthe one to cancel.",
+        "description": "For when a regrade would only repeat the fault. `cancel_reason` is\nthe sentence its entrant reads, and the grading keeps its `error`. A\ngrading that is not a system error is `wrong_status`, and an earlier\nattempt of a submission graded again `conflict`, since the latest is\nthe one to cancel.",
         "operationId": "cancelGrading",
         "parameters": [
           {
@@ -15043,7 +14976,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/gradings/{grading}/retry": {
       "post": {
-        "description": "The new attempt, queued, against the publication the old one graded\nagainst; the old one is kept as it was. Without room under the task's\nmost submissions it ends `over_limit`, as the grading's `retry_limit`\nsays beforehand. One that is not finished, or a submission staff\ncancelled, is `wrong_status`; an earlier attempt of a submission graded\nagain is `conflict`, since the latest is the one to retry.",
+        "description": "The new attempt, queued, against the publication the old one graded\nagainst; the old one is kept as it was. Without room under the task's\nmost submissions it ends `over_limit`, as the grading's `retry_limit`\nsays beforehand. One that is not finished, or a submission a manager\ncancelled, is `wrong_status`; an earlier attempt of a submission graded\nagain is `conflict`, since the latest is the one to retry.",
         "operationId": "retryGrading",
         "parameters": [
           {
@@ -15667,7 +15600,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "The marks the caller's row holds on the task",
+        "summary": "The marks the caller's entrant holds on the task",
         "tags": [
           "marks"
         ]
@@ -15741,7 +15674,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Take the mark off one of the row's submissions to the task",
+        "summary": "Take the mark off one of the entrant's submissions to the task",
         "tags": [
           "marks"
         ]
@@ -15813,7 +15746,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Mark one of the row's own submissions to the task",
+        "summary": "Mark one of the entrant's own submissions to the task",
         "tags": [
           "marks"
         ]
@@ -16261,7 +16194,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/organise/queue": {
       "get": {
-        "description": "Each row the task has closed for, its extension included, with the\nsubmissions a cell of any leaderboard counted. A caller with a role at\nthe task alone is listed only the cells that read this task alone. A\nrow with nothing counted is left out.",
+        "description": "Each entrant the task has closed for, their extension included, with the\nsubmissions a cell of any leaderboard counted. A caller with a role at\nthe task alone is listed only the cells that read this task alone. An\nentrant with nothing counted is left out.",
         "operationId": "readGradingQueue",
         "parameters": [
           {
@@ -16298,7 +16231,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/QueueRow"
+                    "$ref": "#/components/schemas/QueuedEntrant"
                   },
                   "title": "Response Readgradingqueue",
                   "type": "array"
@@ -16318,7 +16251,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "The task's grading queue: each closed row's submissions its cells counted",
+        "summary": "The task's grading queue: each entrant it closed for, with their counted submissions",
         "tags": [
           "gradings"
         ]
@@ -16326,7 +16259,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/organise/submissions/{number}": {
       "get": {
-        "description": "A row with no submission of that number is `not_found`.",
+        "description": "An entrant with no submission of that number is `not_found`.",
         "operationId": "getOrganisedSubmission",
         "parameters": [
           {
@@ -16370,12 +16303,12 @@
             }
           },
           {
-            "description": "The entrant whose row it is",
+            "description": "The entrant whose submission it is",
             "in": "query",
             "name": "entrant",
             "required": true,
             "schema": {
-              "description": "The entrant whose row it is",
+              "description": "The entrant whose submission it is",
               "format": "uuid",
               "title": "Entrant",
               "type": "string"
@@ -16404,7 +16337,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "A row's submission scored, with everything its row is not shown yet",
+        "summary": "An entrant's submission scored, with everything they are not shown yet",
         "tags": [
           "gradings"
         ]
@@ -16456,12 +16389,12 @@
             }
           },
           {
-            "description": "The entrant whose row it is",
+            "description": "The entrant whose submission it is",
             "in": "query",
             "name": "entrant",
             "required": true,
             "schema": {
-              "description": "The entrant whose row it is",
+              "description": "The entrant whose submission it is",
               "format": "uuid",
               "title": "Entrant",
               "type": "string"
@@ -16500,7 +16433,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "Enter a mark for one of a row's submission's entered values",
+        "summary": "Enter a mark for one of an entrant's submission's entered values",
         "tags": [
           "gradings"
         ]
@@ -16508,7 +16441,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/organise/submissions/{number}/files": {
       "get": {
-        "description": "Each file by its path in the submission and its address at the\ndownload door. A row with no such submission is `not_found`.",
+        "description": "Each file by its path in the submission and its address at the\ndownload door. An entrant with no such submission is `not_found`.",
         "operationId": "listOrganisedSubmissionFiles",
         "parameters": [
           {
@@ -16552,12 +16485,12 @@
             }
           },
           {
-            "description": "The entrant whose row it is",
+            "description": "The entrant whose submission it is",
             "in": "query",
             "name": "entrant",
             "required": true,
             "schema": {
-              "description": "The entrant whose row it is",
+              "description": "The entrant whose submission it is",
               "format": "uuid",
               "title": "Entrant",
               "type": "string"
@@ -16662,12 +16595,12 @@
             }
           },
           {
-            "description": "The entrant whose row it is",
+            "description": "The entrant whose submission it is",
             "in": "query",
             "name": "entrant",
             "required": true,
             "schema": {
-              "description": "The entrant whose row it is",
+              "description": "The entrant whose submission it is",
               "format": "uuid",
               "title": "Entrant",
               "type": "string"
@@ -16696,7 +16629,7 @@
             "description": "An error, as an RFC 9457 problem document. `code` names it."
           }
         },
-        "summary": "A text a row's submission names, as organisers read it",
+        "summary": "A text an entrant's submission names, as organisers read it",
         "tags": [
           "gradings"
         ]
@@ -18865,7 +18798,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/uploads": {
       "post": {
-        "description": "`ready` for a file the forge already holds, which needs no upload at\nall. A path the input does not take is `invalid_inputs` and a file over\nthe input's `max_size` `too_large`.",
+        "description": "`ready` for a file Forgejo already holds, which needs no upload at\nall. A path the input does not take is `invalid_inputs` and a file over\nthe input's `max_size` `too_large`.",
         "operationId": "requestUploadSlot",
         "parameters": [
           {
@@ -18936,7 +18869,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/uploads/{upload}/complete": {
       "post": {
-        "description": "`upload_not_ready` when the forge does not hold the object yet. The\nforge keeps nothing that is not what its address named, so an upload\neither arrived as declared or did not arrive.",
+        "description": "`upload_not_ready` when Forgejo does not hold the object yet.\nForgejo keeps nothing that is not what its address named, so an upload\neither arrived as declared or did not arrive.",
         "operationId": "completeUpload",
         "parameters": [
           {
@@ -19475,6 +19408,53 @@
         "summary": "Remove a machine at once",
         "tags": [
           "machines"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/questions": {
+      "get": {
+        "description": "Oldest first, each only where the caller observes its contest.",
+        "operationId": "listQuestionInbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Question"
+                  },
+                  "title": "Response Listquestioninbox",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "Every question still open across the org",
+        "tags": [
+          "questions"
         ]
       }
     },

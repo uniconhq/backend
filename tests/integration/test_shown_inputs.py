@@ -1,5 +1,5 @@
 """The inputs a task's `show` shows over HTTP, fetched at the download door,
-and the staff preview of a draft `show`, which answers what an entrant would
+and the organisers' preview of a draft `show`, which answers what an entrant would
 read of a made-up graded submission under the draft.
 """
 
@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import yaml
 from forge.api.uploads import Door
-from forge.testing import FakeForge, Setup, request_text
+from forge.testing import FakeAdapters, Setup, request_text
 
 from tests.integration.conftest import (
     ORIGIN,
@@ -80,17 +80,17 @@ CHECKER = {
 }
 
 
-async def _showing(client: httpx.AsyncClient, forge: FakeForge, runs: str) -> None:
+async def _showing(client: httpx.AsyncClient, fake: FakeAdapters, runs: str) -> None:
     """acme/spring/sum with `runs` in place of the starter's run entry,
     saved by ada, with carol signed in again."""
-    await sign_in_as(client, forge, 7)
+    await sign_in_as(client, fake, 7)
     await edit_task(client, STARTER_RUNS, runs)
-    await sign_in_as(client, forge, 20)
+    await sign_in_as(client, fake, 20)
 
 
-async def _submitted(client: httpx.AsyncClient, forge: FakeForge) -> None:
+async def _submitted(client: httpx.AsyncClient, fake: FakeAdapters) -> None:
     """carol's first submission of acme/spring/sum, graded."""
-    made = await upload(client, forge, SOURCE)
+    made = await upload(client, fake, SOURCE)
     submitted = await client.post(
         f"{TASK}/submissions",
         json={
@@ -110,11 +110,11 @@ async def _opened(client: httpx.AsyncClient, address: str) -> httpx.Response:
 
 def _door(opened: httpx.Response) -> Door:
     assert opened.status_code == 204, opened.text
-    return Door(opened.headers["X-Forge-Path"], opened.headers["X-Forge-Authorization"])
+    return Door(opened.headers["X-Forgejo-Path"], opened.headers["X-Forgejo-Authorization"])
 
 
 async def test_the_task_page_lists_the_runs_and_settings_shown_and_serves_their_files(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _showing(client, entered, INPUTS_SHOWN)
 
@@ -139,7 +139,7 @@ async def test_the_task_page_lists_the_runs_and_settings_shown_and_serves_their_
 
 
 async def test_an_input_not_shown_now_is_not_found_and_its_file_not_served(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _showing(client, entered, INPUTS_SHOWN)
 
@@ -157,7 +157,7 @@ async def test_an_input_not_shown_now_is_not_found_and_its_file_not_served(
         assert (found.status_code, found.json()["code"]) == (404, "not_found"), path
         refused = await _opened(client, f"{DOWNLOADS}/{path}")
         assert refused.status_code == 403, path
-        assert "X-Forge-Path" not in refused.headers
+        assert "X-Forgejo-Path" not in refused.headers
     # An address of no file's shape is refused at the door the same way:
     # no place, a place that is none, a path below a file, an empty segment.
     for path in (
@@ -172,7 +172,7 @@ async def test_an_input_not_shown_now_is_not_found_and_its_file_not_served(
 
 
 async def test_a_visitor_fetches_a_shown_input_where_the_statement_is_public(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _showing(client, entered, INPUTS_SHOWN)
     client.cookies.clear()
@@ -190,7 +190,7 @@ async def test_a_visitor_fetches_a_shown_input_where_the_statement_is_public(
 
 
 async def test_the_owner_fetches_the_input_of_a_run_their_submission_shows_them(
-    client: httpx.AsyncClient, entered: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, entered: FakeAdapters, held_setup: Setup
 ) -> None:
     await _showing(client, entered, INPUTS_SHOWN)
     await _submitted(client, entered)
@@ -220,7 +220,7 @@ async def _preview(client: httpx.AsyncClient, **body: Any) -> httpx.Response:
 
 
 async def test_the_preview_answers_what_an_entrant_would_read_of_a_made_up_submission(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     refused = await _preview(client, show={}, moment="always")
     await sign_in_as(client, entered, 7)
@@ -255,7 +255,7 @@ async def test_the_preview_answers_what_an_entrant_would_read_of_a_made_up_submi
 
 
 async def test_the_preview_checks_the_draft_alone_and_needs_no_publication(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await sign_in_as(client, entered, 7)
 
@@ -281,7 +281,7 @@ async def test_the_preview_checks_the_draft_alone_and_needs_no_publication(
 
 
 async def test_the_grid_asks_what_a_draft_hides_of_what_entrants_are_shown_now(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await sign_in_as(client, entered, 7)
     same = {
@@ -309,11 +309,11 @@ async def test_the_grid_asks_what_a_draft_hides_of_what_entrants_are_shown_now(
     assert (wrong.status_code, wrong.json()["code"]) == (422, "invalid_definition")
 
 
-async def _checked(client: httpx.AsyncClient, forge: FakeForge) -> None:
+async def _checked(client: httpx.AsyncClient, fake: FakeAdapters) -> None:
     """acme/spring/sum on acme/checked@v1, its checker the folder `checker/`
     and shown always among its settings, saved by ada, with carol signed in
     again."""
-    await sign_in_as(client, forge, 7)
+    await sign_in_as(client, fake, 7)
     made = await client.post(
         "/api/v1/workflows", json={"owner": "acme", "name": "checked"}, headers=ORIGIN
     )
@@ -365,11 +365,11 @@ async def _checked(client: httpx.AsyncClient, forge: FakeForge) -> None:
     saved = await prepared(client, await client.post(f"{TASK}/save", json=asked, headers=ORIGIN))
     assert saved.status_code == 200 and "number" in saved.json(), saved.text
     await run_pipelines(client, pipelines=("save",))
-    await sign_in_as(client, forge, 20)
+    await sign_in_as(client, fake, 20)
 
 
 async def test_a_shown_folder_lists_its_files_and_serves_each_and_nothing_else(
-    client: httpx.AsyncClient, entered: FakeForge
+    client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:
     await _checked(client, entered)
 
@@ -395,4 +395,4 @@ async def test_a_shown_folder_lists_its_files_and_serves_each_and_nothing_else(
     for path in ("", "/nothing.py", "/..%2F..%2Ftask.yaml", "/../task.yaml", "/%2E%2E/task.yaml"):
         refused = await _opened(client, f"{address}{path}")
         assert refused.status_code == 403, path
-        assert "X-Forge-Path" not in refused.headers
+        assert "X-Forgejo-Path" not in refused.headers

@@ -1,24 +1,24 @@
 """What the leaderboard routes answer with. On any row but the caller's own,
-for anyone but staff, a cell with no number says no more, whether it is
+for anyone but organisers, a cell with no number says no more, whether it is
 hidden, waiting or missing.
 """
 
-import uuid
 from datetime import datetime
 from typing import Any, Literal
 
 from forge.api import leaderboards
 from pydantic import BaseModel
 
+from unicon.schemas.entrants import EntrantRef
 from unicon.schemas.exact import Exact
 from unicon.schemas.submissions import Outcome
 
 
 class LeaderboardAudience(BaseModel):
-    """Who a leaderboard is for: `staff`, `entrants` or `everyone`, and which
+    """Who a leaderboard is for: `organisers`, `entrants` or `everyone`, and which
     `rows` they are given: `all`, `own`, or a number of top rows."""
 
-    who: Literal["staff", "entrants", "everyone"]
+    who: Literal["organisers", "entrants", "everyone"]
     rows: Literal["all", "own"] | int
 
 
@@ -54,9 +54,9 @@ class LeaderboardCell(BaseModel):
     """One listed column of a row: its `number`, null when missing, hidden,
     waiting or text; its `text`, null when it is a number, missing or an
     outcome's word; whether it is `hidden` from the caller, told only on the
-    caller's own row and to staff and false elsewhere; and `counted` and
+    caller's own row and to organisers and false elsewhere; and `counted` and
     `waiting`, both null unless the row is the caller's own or they are
-    staff."""
+    organisers."""
 
     column: str
     number: Exact | None
@@ -67,28 +67,19 @@ class LeaderboardCell(BaseModel):
     waiting: list[Counted] | None
 
 
-class LeaderboardRowOwner(BaseModel):
-    """Whose a row is: an entrant, and the name it is shown under, its own or
-    its member's username, empty when the forge gives none.
-    """
-
-    entrant: uuid.UUID
-    name: str
-
-
 class LeaderboardRow(BaseModel):
     """A row on the leaderboard: its place, shared by rows equal on every sort
     key, null on a leaderboard with no `sort`, when a sort key was dropped for
     the caller, and on a leaderboard showing them only their own row;
-    `held`, how many of its submissions the hold keeps from the caller; and
+    `frozen`, how many of its submissions the freeze keeps from the caller; and
     `grading`, how many of its submissions still grade, null unless the row
-    is the caller's own or they are staff.
+    is the caller's own or they read it as an organiser.
     """
 
     place: int | None
-    row: LeaderboardRowOwner
+    entrant: EntrantRef
     cells: list[LeaderboardCell]
-    held: int
+    frozen: int
     grading: int | None
 
 
@@ -104,8 +95,8 @@ class SortKey(BaseModel):
 class Leaderboard(BaseModel):
     """One leaderboard as the caller reads it: the sort keys `dropped`,
     hidden on a row served or not listed, its rows cut to its audience, and
-    `held_from`, null when the hold holds nothing for the caller. `staff`
-    says the caller reads it as staff, who alone are told a header's
+    `frozen_from`, null when nothing is frozen for the caller. `as_organiser`
+    says the caller reads it as an organiser, and organisers alone are told a header's
     bounds."""
 
     key: str
@@ -114,9 +105,9 @@ class Leaderboard(BaseModel):
     headers: list[Header]
     sort: list[SortKey]
     dropped: list[str]
-    held_from: datetime | None
+    frozen_from: datetime | None
     rows: list[LeaderboardRow]
-    staff: bool
+    as_organiser: bool
 
 
 def header_of(header: leaderboards.Header) -> dict[str, Any]:
@@ -145,12 +136,12 @@ def leaderboard_of(leaderboard: leaderboards.LeaderboardView) -> dict[str, Any]:
         "headers": [header_of(header) for header in leaderboard.headers],
         "sort": sort_of(leaderboard.sort),
         "dropped": list(leaderboard.dropped),
-        "held_from": leaderboard.held_from,
-        "staff": leaderboard.staff,
+        "frozen_from": leaderboard.frozen_from,
+        "as_organiser": leaderboard.as_organiser,
         "rows": [
             {
                 "place": row.place,
-                "row": {"entrant": row.owner.entrant_id, "name": row.name},
+                "entrant": {"id": row.owner.entrant_id, "name": row.name},
                 "cells": [
                     {
                         "column": cell.column,
@@ -163,7 +154,7 @@ def leaderboard_of(leaderboard: leaderboards.LeaderboardView) -> dict[str, Any]:
                     }
                     for cell in row.cells
                 ],
-                "held": row.held,
+                "frozen": row.frozen,
                 "grading": row.grading if row.told else None,
             }
             for row in leaderboard.rows

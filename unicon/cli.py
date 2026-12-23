@@ -35,13 +35,13 @@ def main(argv: list[str] | None = None) -> int:
 
     create_org = commands.add_parser("create-org", help="make an org and name its first admin")
     create_org.add_argument("name")
-    create_org.add_argument("--admin", required=True, help="an existing user at the forge")
+    create_org.add_argument("--admin", required=True, help="an existing user at Forgejo")
     create_org.add_argument(
         "--description", default="", help=f"at most {DESCRIPTION_MAX} characters"
     )
 
     create_account = commands.add_parser(
-        "create-account", help="make a person's account at the forge"
+        "create-account", help="make a person's account at Forgejo"
     )
     create_account.add_argument("username")
     create_account.add_argument("--email", required=True)
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         if len(args.description) > DESCRIPTION_MAX:
             print(
                 f"The description is longer than {DESCRIPTION_MAX} characters, "
-                "the most the forge takes.",
+                "the most Forgejo takes.",
                 file=sys.stderr,
             )
             return REFUSED

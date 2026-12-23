@@ -9,7 +9,7 @@ import forge.api
 import httpx
 import pytest
 from fastapi import FastAPI
-from forge.testing import FakeForge, Setup
+from forge.testing import FakeAdapters, Setup
 
 from tests.integration.conftest import ORIGIN, TASK, read, starting
 
@@ -35,7 +35,7 @@ async def _save(client: httpx.AsyncClient) -> Any:
 
 
 async def test_the_saved_environment_prepares_and_publishes_through_the_task_routes(
-    client: httpx.AsyncClient, sum_task: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, sum_task: FakeAdapters, held_setup: Setup
 ) -> None:
     saved = await _save(client)
     await held_setup.settle()
@@ -55,7 +55,7 @@ async def test_the_saved_environment_prepares_and_publishes_through_the_task_rou
 
 
 async def test_a_package_that_cannot_be_prepared_is_named_at_its_place_in_the_task(
-    client: httpx.AsyncClient, sum_task: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, sum_task: FakeAdapters, held_setup: Setup
 ) -> None:
     sum_task.packages.refused = [
         {"path": ("environment", "python", "packages", 0), "message": "Move numpy."}
@@ -71,7 +71,7 @@ async def test_a_package_that_cannot_be_prepared_is_named_at_its_place_in_the_ta
 
 
 async def test_a_task_whose_latest_save_prepared_nothing_has_no_preparation(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     assert await read(client, f"{TASK}/preparation") is None
 
@@ -79,7 +79,7 @@ async def test_a_task_whose_latest_save_prepared_nothing_has_no_preparation(
 async def test_a_preparation_the_last_process_left_is_interrupted_as_the_app_starts(
     app: FastAPI,
     client: httpx.AsyncClient,
-    sum_task: FakeForge,
+    sum_task: FakeAdapters,
     held_setup: Setup,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

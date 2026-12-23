@@ -4,7 +4,7 @@ hands it and reads no roles of its own, so a request reads them once.
 
 For an organiser route a part of the path that is not there is `forbidden`
 like a scope the caller may not reach, so the routes tell nobody else what
-exists. `ContestAtPath` and `TaskAtPath`, for the routes a contestant calls,
+exists. `ContestAtPath` and `TaskAtPath`, for the routes an entrant calls,
 are `not_found` in fixed words instead, so hidden and missing read alike.
 """
 

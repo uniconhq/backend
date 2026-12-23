@@ -5,7 +5,7 @@ leaderboard's column, and a stored formula read back with forge's text.
 from typing import Any
 
 import httpx
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 
 from tests.integration.conftest import CONTEST, ORIGIN, TASK, prepared, read, sign_in_as
 
@@ -17,8 +17,8 @@ TASK_PLACE: dict[str, Any] = {
     "columns": {"passed": "number", "verdict": "text"},
     "keys": {"input": ["tests/1.in"], "seed": [1, 2]},
 }
-BOARD_PLACE: dict[str, Any] = {
-    "board": "main",
+LEADERBOARD_PLACE: dict[str, Any] = {
+    "leaderboard": "main",
     "column": "total",
     "leaderboards": {"main": {"rank": 1}, "old": {"points": 1}},
     "tasks": ["sum", "two-sum"],
@@ -30,7 +30,7 @@ async def _check(client: httpx.AsyncClient, body: dict[str, Any]) -> httpx.Respo
 
 
 async def test_a_values_line_is_checked_among_the_tasks_values(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in_as(client, acme, 8)
 
@@ -49,7 +49,7 @@ async def test_a_values_line_is_checked_among_the_tasks_values(
 
 
 async def test_a_problem_is_at_the_span_of_the_text_it_is_about(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in_as(client, acme, 8)
 
@@ -64,7 +64,7 @@ async def test_a_problem_is_at_the_span_of_the_text_it_is_about(
 
 
 async def test_a_weights_text_keys_match_the_runs_after_the_trip_through_json(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in_as(client, acme, 8)
     text = 'count(all, weights: {input: {"tests/1.in": 3}})'
@@ -76,10 +76,10 @@ async def test_a_weights_text_keys_match_the_runs_after_the_trip_through_json(
 
 
 async def test_a_columns_line_is_checked_among_the_contests_leaderboards(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in_as(client, acme, 8)
-    place = {**BOARD_PLACE, "task_values": {"sum": {"score": 1}}}
+    place = {**LEADERBOARD_PLACE, "task_values": {"sum": {"score": 1}}}
 
     checked = await _check(
         client,
@@ -105,14 +105,14 @@ async def test_a_columns_line_is_checked_among_the_contests_leaderboards(
 
 
 async def test_a_body_whose_place_does_not_match_what_it_carries_is_refused(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in_as(client, acme, 8)
 
     bodies: list[dict[str, Any]] = [
         {"text": "1", "where": "task"},
         {"text": "1", "where": "leaderboard", "task": TASK_PLACE},
-        {"text": "1", "where": "task", "task": TASK_PLACE, "leaderboard": BOARD_PLACE},
+        {"text": "1", "where": "task", "task": TASK_PLACE, "leaderboard": LEADERBOARD_PLACE},
     ]
 
     for body in bodies:
@@ -120,7 +120,7 @@ async def test_a_body_whose_place_does_not_match_what_it_carries_is_refused(
 
 
 async def test_a_place_carrying_too_many_values_keys_or_leaderboards_is_refused(
-    client: httpx.AsyncClient, acme: FakeForge
+    client: httpx.AsyncClient, acme: FakeAdapters
 ) -> None:
     await sign_in_as(client, acme, 8)
     many = {f"v{each}": 1 for each in range(1_001)}
@@ -135,7 +135,10 @@ async def test_a_place_carrying_too_many_values_keys_or_leaderboards_is_refused(
         {
             "text": "1",
             "where": "leaderboard",
-            "leaderboard": {**BOARD_PLACE, "leaderboards": {name: {} for name in list(many)[:101]}},
+            "leaderboard": {
+                **LEADERBOARD_PLACE,
+                "leaderboards": {name: {} for name in list(many)[:101]},
+            },
         },
     ]
 
@@ -143,7 +146,9 @@ async def test_a_place_carrying_too_many_values_keys_or_leaderboards_is_refused(
         assert (await _check(client, body)).status_code == 422
 
 
-async def test_checking_a_line_needs_a_session(client: httpx.AsyncClient, acme: FakeForge) -> None:
+async def test_checking_a_line_needs_a_session(
+    client: httpx.AsyncClient, acme: FakeAdapters
+) -> None:
     client.cookies.clear()
 
     refused = await _check(client, {"text": "1", "where": "task", "task": TASK_PLACE})
@@ -152,7 +157,7 @@ async def test_checking_a_line_needs_a_session(client: httpx.AsyncClient, acme: 
 
 
 async def test_a_tasks_stored_values_read_back_with_forges_text(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     read_back = await read(client, f"{TASK}/request")
 
@@ -164,7 +169,7 @@ async def test_a_tasks_stored_values_read_back_with_forges_text(
 
 
 async def test_a_contests_columns_read_back_with_forges_text(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     read_back = await read(client, f"{CONTEST}/settings")
     values = read_back["values"]

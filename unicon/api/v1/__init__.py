@@ -1,4 +1,4 @@
-"""Version 1 of the API. Its fields take the forge's names, so a renamed forge
+"""Version 1 of the API. Its fields take forge's names, so a renamed
 field renames the answer's field too: the frontend builds against a pinned
 copy of `openapi.json` and moves with it in the same change.
 """
@@ -10,14 +10,13 @@ from unicon.api.v1 import (
     announcements,
     auth,
     blocks,
-    clarifications,
     contest_home,
     contests,
     entrants,
     files,
     formulas,
+    freeze,
     gradings,
-    hold,
     invites,
     landing,
     leaderboards,
@@ -26,6 +25,7 @@ from unicon.api.v1 import (
     marks,
     me,
     orgs,
+    questions,
     roles,
     server_time,
     submissions,
@@ -52,13 +52,13 @@ router.include_router(submissions.router)
 router.include_router(gradings.router)
 router.include_router(gradings.feed)
 router.include_router(leaderboards.router)
-router.include_router(hold.router)
+router.include_router(freeze.router)
 router.include_router(marks.router)
 router.include_router(blocks.router)
 router.include_router(workflows.router)
 router.include_router(formulas.router)
 router.include_router(announcements.reading)
-router.include_router(clarifications.router)
+router.include_router(questions.router)
 router.include_router(live.router)
 for kind in ScopeKind:
     router.include_router(roles.router_at(kind))

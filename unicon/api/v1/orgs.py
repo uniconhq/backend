@@ -44,7 +44,7 @@ async def create_org(session: CurrentSession, body: CreateOrg) -> NamedRecord:
 async def get_org(
     organiser: Annotated[Organiser, Depends(anywhere())],
 ) -> orgs.Org:
-    """As they stand at the forge; `display_name` is null while the org has
+    """As they stand at Forgejo; `display_name` is null while the org has
     none of its own.
     """
     return await orgs.read(organiser, OrgId(organiser.scope.org))

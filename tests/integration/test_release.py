@@ -6,7 +6,7 @@ and no such task for someone the contest is hidden from.
 import re
 
 import httpx
-from forge.testing import FakeForge
+from forge.testing import FakeAdapters
 
 from tests.integration.conftest import (
     CONTEST,
@@ -21,7 +21,7 @@ from tests.integration.conftest import (
 
 
 async def test_a_task_is_released_to_a_person_once_it_is_published_scheduled_and_the_contest_runs(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     # A task made once the contest is open, then published.
     await run_contest(client)
@@ -57,7 +57,7 @@ async def test_a_task_is_released_to_a_person_once_it_is_published_scheduled_and
 
 
 async def test_a_task_in_a_contest_hidden_from_the_caller_is_not_found(
-    client: httpx.AsyncClient, sum_task: FakeForge
+    client: httpx.AsyncClient, sum_task: FakeAdapters
 ) -> None:
     await run_contest(client, visibility="hidden")
     await publish(client)
@@ -69,7 +69,9 @@ async def test_a_task_in_a_contest_hidden_from_the_caller_is_not_found(
     assert answer.json()["code"] == "not_found"
 
 
-async def test_the_release_needs_a_session(client: httpx.AsyncClient, sum_task: FakeForge) -> None:
+async def test_the_release_needs_a_session(
+    client: httpx.AsyncClient, sum_task: FakeAdapters
+) -> None:
     client.cookies.clear()
 
     assert (await client.get(f"{TASK}/release")).status_code == 401

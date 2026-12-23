@@ -7,15 +7,15 @@ import httpx
 import pytest
 from forge.api.errors import Unavailable
 from forge.api.types import Role, Scope
-from forge.testing import FakeForge, OrgId, Setup, name_places
+from forge.testing import FakeAdapters, OrgId, Setup, name_places
 
 from tests.integration.conftest import ACME, ORG, ORIGIN, sign_in
 
 
 async def test_creating_an_org_makes_it_with_the_caller_its_admin(
-    client: httpx.AsyncClient, forge: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
-    await sign_in(client, forge)
+    await sign_in(client, fake)
 
     made = await client.post(
         "/api/v1/orgs", json={"name": "acme", "description": "Acme"}, headers=ORIGIN
@@ -23,7 +23,7 @@ async def test_creating_an_org_makes_it_with_the_caller_its_admin(
 
     assert made.status_code == 201
     assert made.json() == {"name": "acme"}
-    assert "acme" in forge.state.orgs
+    assert "acme" in fake.state.orgs
     me = (await client.get("/api/v1/me")).json()
     assert {
         "names": {"org": "acme", "contest": None, "task": None},
@@ -31,8 +31,8 @@ async def test_creating_an_org_makes_it_with_the_caller_its_admin(
     } in me["roles"]
 
 
-async def test_a_name_taken_is_a_conflict(client: httpx.AsyncClient, forge: FakeForge) -> None:
-    await sign_in(client, forge)
+async def test_a_name_taken_is_a_conflict(client: httpx.AsyncClient, fake: FakeAdapters) -> None:
+    await sign_in(client, fake)
     await client.post("/api/v1/orgs", json={"name": "acme"}, headers=ORIGIN)
 
     again = await client.post("/api/v1/orgs", json={"name": "acme"}, headers=ORIGIN)
@@ -41,8 +41,10 @@ async def test_a_name_taken_is_a_conflict(client: httpx.AsyncClient, forge: Fake
     assert again.json()["code"] == "conflict"
 
 
-async def test_a_name_forge_refuses_is_invalid(client: httpx.AsyncClient, forge: FakeForge) -> None:
-    await sign_in(client, forge)
+async def test_a_name_forge_refuses_is_invalid(
+    client: httpx.AsyncClient, fake: FakeAdapters
+) -> None:
+    await sign_in(client, fake)
 
     refused = await client.post("/api/v1/orgs", json={"name": "Acme!"}, headers=ORIGIN)
 
@@ -58,12 +60,12 @@ async def test_creating_needs_a_session(client: httpx.AsyncClient) -> None:
 
 
 async def test_an_admin_changes_the_orgs_description(
-    client: httpx.AsyncClient, forge: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
-    await forge.orgs.create_org(OrgId("acme"), description="Acme")
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
     await name_places(held_setup, "acme")
-    await forge.orgs.grant_role(7, ACME, Role.ADMIN)
-    await sign_in(client, forge)
+    await fake.orgs.grant_role(7, ACME, Role.ADMIN)
+    await sign_in(client, fake)
 
     changed = await client.patch(
         ORG,
@@ -72,7 +74,7 @@ async def test_an_admin_changes_the_orgs_description(
     )
 
     assert changed.status_code == 204
-    org = forge.state.orgs["acme"]
+    org = fake.state.orgs["acme"]
     assert (org.description, org.display_name) == ("Acme contests", "Acme Inc.")
     read = await client.get(ORG)
     assert read.status_code == 200, read.text
@@ -91,12 +93,12 @@ async def test_an_admin_changes_the_orgs_description(
 
 
 async def test_an_observer_of_the_org_reads_what_it_says_about_itself(
-    client: httpx.AsyncClient, forge: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
-    await forge.orgs.create_org(OrgId("acme"), description="Acme")
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
     await name_places(held_setup, "acme")
-    await forge.orgs.grant_role(7, ACME, Role.OBSERVER)
-    await sign_in(client, forge)
+    await fake.orgs.grant_role(7, ACME, Role.OBSERVER)
+    await sign_in(client, fake)
 
     read = await client.get(ORG)
 
@@ -113,17 +115,17 @@ async def test_an_observer_of_the_org_reads_what_it_says_about_itself(
             "machines": False,
         },
     }
-    assert forge.calls_to("update_org") == []
+    assert fake.calls_to("update_org") == []
 
 
 async def test_a_role_anywhere_in_the_org_reads_what_it_says_and_none_reads_nothing(
-    client: httpx.AsyncClient, forge: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
-    await forge.orgs.create_org(OrgId("acme"), description="Acme")
-    await forge.orgs.create_org(OrgId("globex"), description="Globex")
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
+    await fake.orgs.create_org(OrgId("globex"), description="Globex")
     await name_places(held_setup, "acme", "acme/spring", "globex")
-    await forge.orgs.grant_role(7, Scope("acme", "spring"), Role.ADMIN)
-    await sign_in(client, forge)
+    await fake.orgs.grant_role(7, Scope("acme", "spring"), Role.ADMIN)
+    await sign_in(client, fake)
 
     admitted = await client.get(ORG)
     refused = await client.get("/api/v1/orgs/globex")
@@ -137,50 +139,50 @@ async def test_a_role_anywhere_in_the_org_reads_what_it_says_and_none_reads_noth
 
 
 async def test_a_manager_may_not_change_the_org(
-    client: httpx.AsyncClient, forge: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
-    await forge.orgs.create_org(OrgId("acme"), description="Acme")
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
     await name_places(held_setup, "acme")
-    await forge.orgs.grant_role(7, ACME, Role.MANAGER)
-    await sign_in(client, forge)
+    await fake.orgs.grant_role(7, ACME, Role.MANAGER)
+    await sign_in(client, fake)
 
     refused = await client.patch(ORG, json={"description": "Mine now"}, headers=ORIGIN)
 
     assert refused.status_code == 403
     assert refused.json()["code"] == "forbidden"
-    assert forge.state.orgs["acme"].description == "Acme"
-    assert forge.calls_to("update_org") == []
+    assert fake.state.orgs["acme"].description == "Acme"
+    assert fake.calls_to("update_org") == []
 
 
 async def test_a_failed_org_answers_with_the_refusal_and_leaves_the_name_free(
     client: httpx.AsyncClient,
-    forge: FakeForge,
+    fake: FakeAdapters,
     held_setup: Setup,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def gone(*args: object, **kwargs: object) -> object:
-        raise Unavailable("the forge went away")
+        raise Unavailable("Forgejo went away")
 
-    monkeypatch.setattr(forge.orgs, "grant_role", gone)
-    await sign_in(client, forge)
+    monkeypatch.setattr(fake.orgs, "grant_role", gone)
+    await sign_in(client, fake)
 
     failed = await client.post("/api/v1/orgs", json={"name": "acme"}, headers=ORIGIN)
 
     assert failed.status_code == 503
-    assert failed.json()["code"] == "forge_unavailable"
-    assert "the forge went away" not in failed.text
+    assert failed.json()["code"] == "forgejo_unavailable"
+    assert "Forgejo went away" not in failed.text
     me = (await client.get("/api/v1/me")).json()
     assert all(held["names"]["org"] != "acme" for held in me["roles"])
 
 
 @pytest.mark.parametrize("method", ["post", "patch"])
 async def test_a_description_longer_than_255_characters_is_refused(
-    client: httpx.AsyncClient, forge: FakeForge, method: str, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, method: str, held_setup: Setup
 ) -> None:
-    await forge.orgs.create_org(OrgId("acme"), description="Acme")
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
     await name_places(held_setup, "acme")
-    await forge.orgs.grant_role(7, ACME, Role.ADMIN)
-    await sign_in(client, forge)
+    await fake.orgs.grant_role(7, ACME, Role.ADMIN)
+    await sign_in(client, fake)
     url, body = ("/api/v1/orgs", {"name": "other"}) if method == "post" else (ORG, {})
 
     refused = await client.request(
@@ -196,12 +198,12 @@ async def test_a_description_longer_than_255_characters_is_refused(
 
 
 async def test_a_display_name_longer_than_100_characters_is_refused_naming_the_limit(
-    client: httpx.AsyncClient, forge: FakeForge, held_setup: Setup
+    client: httpx.AsyncClient, fake: FakeAdapters, held_setup: Setup
 ) -> None:
-    await forge.orgs.create_org(OrgId("acme"), description="Acme")
+    await fake.orgs.create_org(OrgId("acme"), description="Acme")
     await name_places(held_setup, "acme")
-    await forge.orgs.grant_role(7, ACME, Role.ADMIN)
-    await sign_in(client, forge)
+    await fake.orgs.grant_role(7, ACME, Role.ADMIN)
+    await sign_in(client, fake)
 
     refused = await client.patch(
         ORG, json={"description": "Acme", "display_name": "A" * 101}, headers=ORIGIN
