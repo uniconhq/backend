@@ -141,7 +141,7 @@ async def _create_account(username: str, email: str) -> int:
 async def _add_machine(name: str) -> int:
     added = await machines.add_ours(name)
     print(f"Machine {added.name} made. Run this on it as root:")
-    print(added.command)
+    print(added.commands.strict)
     print(f"Token, which it asks for: {added.token}")
     print("It is shown only this once.")
     return 0

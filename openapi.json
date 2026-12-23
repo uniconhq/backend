@@ -4346,9 +4346,8 @@
       "NewMachine": {
         "description": "The token is shown once.",
         "properties": {
-          "command": {
-            "title": "Command",
-            "type": "string"
+          "commands": {
+            "$ref": "#/components/schemas/SetupCommands"
           },
           "id": {
             "title": "Id",
@@ -4366,7 +4365,7 @@
         "required": [
           "id",
           "name",
-          "command",
+          "commands",
           "token"
         ],
         "title": "NewMachine",
@@ -4493,11 +4492,26 @@
         "type": "object"
       },
       "OrgMachine": {
-        "description": "What it has is read from its showing label, none before its first\nstart and when its labels do not read, which `problem` then tells.",
+        "description": "What it has is read from its showing label, none before its first\nstart and when its labels do not read, which `problem` then tells.\n`kind` is none before its first start, and `update` is the lines to run on\na Standard machine that is out of date.",
         "properties": {
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "strict"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
           },
           "name": {
             "title": "Name",
@@ -4527,6 +4541,17 @@
                 "type": "null"
               }
             ]
+          },
+          "update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update"
           }
         },
         "required": [
@@ -4534,7 +4559,9 @@
           "name",
           "online",
           "spec",
-          "problem"
+          "problem",
+          "kind",
+          "update"
         ],
         "title": "OrgMachine",
         "type": "object"
@@ -7523,6 +7550,25 @@
           "defaults"
         ],
         "title": "Settings",
+        "type": "object"
+      },
+      "SetupCommands": {
+        "description": "The line that sets a machine up each way. Each asks for the runner's\ntoken, so the token is in neither the shell's history nor `ps`.",
+        "properties": {
+          "standard": {
+            "title": "Standard",
+            "type": "string"
+          },
+          "strict": {
+            "title": "Strict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "standard",
+          "strict"
+        ],
+        "title": "SetupCommands",
         "type": "object"
       },
       "ShowHidden": {
@@ -19434,7 +19480,7 @@
     },
     "/api/v1/orgs/{org}/machines": {
       "get": {
-        "description": "Each with whether it is online and what it has, null before its first start\nand when what its runner reports does not read, which `problem` then says.",
+        "description": "Each with whether it is online and what it has, null before its first start\nand when what its runner reports does not read, which `problem` then says.\n`kind` is how it was set up, null before its first start, and `update` the lines\nto run on a Standard machine that is out of date, null for any other.",
         "operationId": "listMachines",
         "parameters": [
           {
@@ -19479,7 +19525,7 @@
         ]
       },
       "post": {
-        "description": "The command to run on the machine, and the token it asks for, shown only here.\n`invalid_name` for a name that is empty, too long or not printable;\n`conflict` when another of the org's machines has it, ignoring case.",
+        "description": "The command to run on the machine for each way to set it up, and the token it\nasks for, shown only here.\n`invalid_name` for a name that is empty, too long or not printable;\n`conflict` when another of the org's machines has it, ignoring case.",
         "operationId": "addMachine",
         "parameters": [
           {
