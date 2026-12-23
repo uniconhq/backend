@@ -46,6 +46,24 @@ async def test_a_task_nobody_submitted_to_is_removed(
     assert (await client.get(f"{CONTEST}/tasks")).json() == []
 
 
+async def test_a_task_the_settings_do_not_list_is_removed_from_its_own_list(
+    client: httpx.AsyncClient, entered: FakeAdapters
+) -> None:
+    await sign_in_as(client, entered, 7)
+    assert (await client.get(f"{STANDINGS}/unlisted")).json() == []
+    [settings] = [repo for repo in entered.state.repos.values() if "contest.yaml" in repo.files]
+    listed = b"tasks:\n- id: sum\n"
+    assert listed in settings.files["contest.yaml"]
+    settings.files["contest.yaml"] = settings.files["contest.yaml"].replace(listed, b"tasks: []\n")
+
+    assert (await client.get(f"{STANDINGS}/unlisted")).json() == [
+        {"task": {"name": "sum"}, "submissions": 0}
+    ]
+    removed = await client.post(f"{TASK}/take-out", json={"confirmed": "remove"}, headers=ORIGIN)
+    assert removed.status_code == 200, removed.text
+    assert (await client.get(f"{STANDINGS}/unlisted")).json() == []
+
+
 async def test_a_task_with_a_submission_is_withdrawn_from_entrants_until_put_back(
     client: httpx.AsyncClient, entered: FakeAdapters
 ) -> None:

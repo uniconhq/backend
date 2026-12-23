@@ -69,8 +69,8 @@ class LeaderboardCell(BaseModel):
 
 class LeaderboardRow(BaseModel):
     """A row on the leaderboard: its place, shared by rows equal on every sort
-    key, null on a leaderboard with no `sort`, when a sort key was dropped for
-    the caller, and on a leaderboard showing them only their own row;
+    key, null on a leaderboard with no `sort`, when the caller is not given
+    every sort key, and on a leaderboard showing them only their own row;
     `frozen`, how many of its submissions the freeze keeps from the caller; and
     `grading`, how many of its submissions still grade, null unless the row
     is the caller's own or they read it as an organiser.
@@ -94,7 +94,7 @@ class SortKey(BaseModel):
 
 class Leaderboard(BaseModel):
     """One leaderboard as the caller reads it: the sort keys `dropped`,
-    hidden on a row served or not listed, its rows cut to its audience, and
+    hidden on a row served, its rows cut to its audience, and
     `frozen_from`, null when nothing is frozen for the caller. `as_organiser`
     says the caller reads it as an organiser, and organisers alone are told a header's
     bounds."""

@@ -1,6 +1,7 @@
-"""The one guard in front of every organiser route. Every route under an org
-and every route needing no session is listed here, so a route added without
-the guard, or that forgets the session, is caught the day it exists.
+"""The one guard in front of every route under an org: an organiser's role, or
+the contest or task an entrant sees. Every route under an org and every route
+needing no session is listed here, so a route added without the guard, or that
+forgets the session, is caught the day it exists.
 """
 
 from typing import Any
@@ -10,8 +11,8 @@ import pytest
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from forge.api.errors import Unavailable
-from forge.api.types import Role, Scope
-from forge.testing import FakeAdapters
+from forge.api.types import ContestId, Role, Scope
+from forge.testing import FakeAdapters, Setup, register_entrant
 from starlette.routing import compile_path
 
 from tests.conftest import served_routes
@@ -23,6 +24,8 @@ from tests.integration.conftest import (
     SPRING,
     SUM,
     TASK,
+    add_task,
+    run_contest,
     sign_in_as,
 )
 from unicon.api.deps import current_session
@@ -45,42 +48,27 @@ MARK = {"value": "review", "mark": "5", "seen": None}
 ASKER = "entrant." + "0" * 31 + "1"
 """An asker as a question names one: an entrant's desk."""
 PREVIEW = {"show": {}, "moment": "always"}
+UPLOAD = {"input": "code", "filename": "main.py", "size": 1, "sha256": "0" * 64}
+SUBMIT: dict[str, Any] = {"idempotency_key": "one-press-of-the-button", "inputs": {}}
+QUESTION = COMMENT | {"title": "Input"}
+OWN_ENTRANT = "the caller's own entrant is theirs in a contest hidden from them too"
+UNDER_THE_LOCK = "the contest is read under the lock the marks are counted under"
+ARCHIVED_BOARDS = "an archived contest's leaderboard for everyone is read by who cannot see it"
 SESSION_ONLY = {
-    "createOrg",
-    "getTaskRelease",
-    "registerEntrant",
-    "getMyEntry",
-    "inviteIntoMyEntrant",
-    "withdrawMyEntrantsInvite",
-    "leaveMyEntrant",
-    "renameMyEntrant",
-    "getContestHome",
-    "getTaskPage",
-    "requestUploadSlot",
-    "listTaskPartUploads",
-    "readTaskPartUpload",
-    "signTaskUploadParts",
-    "finishTaskPartUpload",
-    "abortTaskPartUpload",
-    "completeUpload",
-    "createSubmission",
-    "listMySubmissions",
-    "getMySubmission",
-    "listMySubmissionFiles",
-    "readMySubmissionText",
-    "listMySubmissionRunInputFiles",
-    "listContestAnnouncements",
-    "listTaskAnnouncements",
-    "askQuestion",
-    "listMyQuestions",
-    "followUpQuestion",
-    "listQuestionInbox",
-    "listLeaderboards",
-    "getLeaderboard",
-    "getMyMarks",
-    "markSubmission",
-    "unmarkSubmission",
+    "createOrg": "it is under no org yet",
+    "listQuestionInbox": "it lists the contests of the org the caller observes",
+    "getMyEntry": OWN_ENTRANT,
+    "inviteIntoMyEntrant": OWN_ENTRANT,
+    "withdrawMyEntrantsInvite": OWN_ENTRANT,
+    "leaveMyEntrant": OWN_ENTRANT,
+    "renameMyEntrant": OWN_ENTRANT,
+    "listLeaderboards": ARCHIVED_BOARDS,
+    "getLeaderboard": ARCHIVED_BOARDS,
+    "markSubmission": UNDER_THE_LOCK,
+    "unmarkSubmission": UNDER_THE_LOCK,
 }
+"""Why no guard stands in front of a route that asks only for a session; the
+action behind it checks what the caller may do."""
 OPEN_UNDER_ORGS = {"getTaskPublicFile", "listTaskShownInputFiles", "listTaskRunInputFiles"}
 """The routes under an org that need no session, since they answer a visitor
 what the contest makes public, and a signed-in caller what they may read."""
@@ -123,6 +111,7 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
     ("POST", f"{TASK}/show-hidden", {"show": {}}, Role.OBSERVER, SUM),
     ("POST", f"{TASK}/save", {"changes": []}, Role.MANAGER, SUM),
     ("POST", f"{TASK}/restore", {"version": "0" * 40}, Role.MANAGER, SUM),
+    ("GET", f"{CONTEST}/organise/tasks/unlisted", None, Role.MANAGER, SPRING),
     ("POST", f"{TASK}/take-out", {"confirmed": "withdraw"}, Role.MANAGER, SPRING),
     ("POST", f"{TASK}/put-back", None, Role.MANAGER, SPRING),
     ("GET", f"{TASK}/roles", None, Role.OBSERVER, SUM),
@@ -147,6 +136,17 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, Role, Scope]] = [
         Role.MANAGER,
         SUM,
     ),
+    ("GET", f"{TASK}/organise/part-uploads", None, Role.MANAGER, SUM),
+    ("GET", f"{TASK}/organise/part-uploads/{NO_GRADING}", None, Role.MANAGER, SUM),
+    (
+        "POST",
+        f"{TASK}/organise/part-uploads/{NO_GRADING}/sign",
+        {"numbers": [1]},
+        Role.MANAGER,
+        SUM,
+    ),
+    ("POST", f"{TASK}/organise/part-uploads/{NO_GRADING}/finish", {"parts": []}, Role.MANAGER, SUM),
+    ("DELETE", f"{TASK}/organise/part-uploads/{NO_GRADING}", None, Role.MANAGER, SUM),
     ("POST", f"{TASK}/gradings/{NO_GRADING}/cancel", CANCEL, Role.MANAGER, SUM),
     ("POST", f"{TASK}/gradings/{NO_GRADING}/retry", None, Role.MANAGER, SUM),
     ("POST", f"{TASK}/gradings/{NO_GRADING}/score-again", None, Role.MANAGER, SUM),
@@ -200,6 +200,33 @@ LISTS: list[tuple[str, Scope]] = [
 ]
 """The lists that answer anyone signed in with the ones they hold a role
 in, none for someone holding none, each a GET."""
+SEEN: list[tuple[str, str, dict[str, Any] | None]] = [
+    ("GET", f"{CONTEST}/home", None),
+    ("GET", f"{CONTEST}/home/announcements", None),
+    ("POST", f"{CONTEST}/entrants", {}),
+    ("GET", f"{CONTEST}/questions", None),
+    ("POST", f"{CONTEST}/questions", QUESTION),
+    ("POST", f"{CONTEST}/questions/1/comments", COMMENT),
+    ("GET", f"{TASK}/page", None),
+    ("GET", f"{TASK}/page/announcements", None),
+    ("GET", f"{TASK}/release", None),
+    ("POST", f"{TASK}/uploads", UPLOAD),
+    ("POST", f"{TASK}/uploads/{NO_GRADING}/complete", None),
+    ("GET", f"{TASK}/submissions", None),
+    ("POST", f"{TASK}/submissions", SUBMIT),
+    ("GET", f"{TASK}/submissions/1", None),
+    ("GET", f"{TASK}/submissions/1/files", None),
+    ("GET", f"{TASK}/submissions/1/text?name=log", None),
+    ("GET", f"{TASK}/submissions/1/runs/all/1/inputs/input", None),
+    ("GET", f"{TASK}/marks", None),
+]
+"""The entrants' routes, open to anyone who sees the contest or the task."""
+EACH_SEEN = pytest.mark.parametrize(
+    ("method", "path", "body"),
+    SEEN,
+    ids=[f"{method} {path.removeprefix(CONTEST)}" for method, path, _ in SEEN],
+)
+NOT_THERE = ("There is no such contest.", "There is no such task.")
 EACH_LIST = pytest.mark.parametrize(
     ("path", "scope"), LISTS, ids=[path.removeprefix(ORG) for path, _ in LISTS]
 )
@@ -229,6 +256,7 @@ def test_every_route_under_an_org_is_guarded_and_in_the_table() -> None:
     tables = [(method, path) for method, path, *_ in ROUTES] + [
         ("GET", path) for path, _ in [*ANY_ROLE, *LISTS]
     ]
+    tables += [(method, path.partition("?")[0]) for method, path, _ in SEEN]
     listed = {
         route.operation_id
         for method, path in tables
@@ -239,7 +267,7 @@ def test_every_route_under_an_org_is_guarded_and_in_the_table() -> None:
     assert len(listed) == len(tables)
     assert guarded == listed
     assert {route.operation_id for _, route in under_orgs} == (
-        guarded | SESSION_ONLY | OPEN_UNDER_ORGS
+        guarded | SESSION_ONLY.keys() | OPEN_UNDER_ORGS
     )
 
 
@@ -341,6 +369,72 @@ async def test_a_caller_holding_the_role_is_admitted(
     admitted = await _call(client, method, path, body)
 
     assert admitted.status_code not in (401, 403), admitted.text
+
+
+@EACH_SEEN
+async def test_a_contest_or_task_hidden_from_the_caller_answers_as_one_that_is_not_there(
+    client: httpx.AsyncClient,
+    world: FakeAdapters,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None,
+) -> None:
+    await run_contest(client, visibility="hidden")
+    await _as_bob(client, world, None, SPRING)
+
+    hidden = await _call(client, method, path, body)
+    missing = await _call(client, method, path.replace("/spring", "/nowhere"), body)
+
+    assert hidden.status_code == 404, hidden.text
+    assert hidden.json() == missing.json()
+    assert hidden.json()["detail"] in NOT_THERE
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [each for each in SEEN if each[1].startswith(TASK)],
+    ids=[f"{method} {path.removeprefix(TASK)}" for method, path, _ in SEEN if "/tasks/" in path],
+)
+async def test_a_task_not_released_yet_answers_as_one_that_is_not_there(
+    client: httpx.AsyncClient,
+    world: FakeAdapters,
+    held_setup: Setup,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None,
+) -> None:
+    await run_contest(client)
+    await add_task(client, world, "product")
+    await register_entrant(held_setup, ContestId("acme/spring"), 8)
+    await _as_bob(client, world, None, SPRING)
+
+    waiting = await _call(client, method, path.replace("/sum", "/product"), body)
+    missing = await _call(client, method, path.replace("/sum", "/nowhere"), body)
+
+    assert waiting.status_code == 404, waiting.text
+    assert waiting.json() == missing.json()
+    assert waiting.json()["detail"] == NOT_THERE[1]
+
+
+@EACH_SEEN
+async def test_a_hidden_contest_lets_in_its_organisers_and_entrants_and_shows_one_waiting_no_task(
+    client: httpx.AsyncClient,
+    world: FakeAdapters,
+    held_setup: Setup,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None,
+) -> None:
+    await run_contest(client, visibility="hidden")
+    contest = ContestId("acme/spring")
+    await register_entrant(held_setup, contest, 8)
+    await register_entrant(held_setup, contest, 20, status="pending")
+
+    for user_id, turned_away in ((7, False), (8, False), (20, "/tasks/" in path)):
+        await sign_in_as(client, world, user_id)
+        answer = await _call(client, method, path, body)
+        refused = any(f'"detail":"{words}"' in answer.text for words in NOT_THERE)
+        assert refused is turned_away, (user_id, answer.text)
 
 
 @EACH_OPEN_ROUTE

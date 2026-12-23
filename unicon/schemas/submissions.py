@@ -231,7 +231,7 @@ class OrganisedSubmission(Numbered):
 
 
 class ShowPreviewRequest(BaseModel):
-    """An organisers' preview of a draft `show`: the draft, as `scoring.show` in
+    """An organiser's preview of a draft `show`: the draft, as `scoring.show` in
     `task.yaml` holds it, and the moment to read it at."""
 
     show: dict[str, Any]

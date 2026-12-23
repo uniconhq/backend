@@ -8,6 +8,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Annotated, Any
 
+from forge.api.formulas import MOST_NESTED
 from forge.api.leaderboards import written
 from pydantic import AfterValidator, BeforeValidator, Field, PlainSerializer
 
@@ -42,13 +43,15 @@ Exact = Annotated[
 """An exact number, as its plain decimal digits."""
 
 
-def _decimals(value: Any) -> Any:
+def _decimals(value: Any, nested: int = 1) -> Any:
     if isinstance(value, float):
         return Decimal(repr(value))
+    if isinstance(value, dict | list) and nested > MOST_NESTED:
+        raise ValueError(f"This is nested more than {MOST_NESTED} deep.")
     if isinstance(value, dict):
-        return {key: _decimals(each) for key, each in value.items()}
+        return {key: _decimals(each, nested + 1) for key, each in value.items()}
     if isinstance(value, list):
-        return [_decimals(each) for each in value]
+        return [_decimals(each, nested + 1) for each in value]
     return value
 
 

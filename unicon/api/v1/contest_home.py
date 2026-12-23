@@ -13,13 +13,13 @@ from typing import Annotated, Final
 from urllib.parse import quote
 
 from fastapi import APIRouter, Path, Request, Response
-from forge.api import contest_home, contests, landing, tasks
+from forge.api import contest_home, landing, tasks
 from forge.api.contest_home import ShownInput
 from forge.api.types import ScopeKind
 
 from unicon.api.deps import CurrentSession, OptionalSession
 from unicon.api.downloads import INPUTS, RUNS, quoted, task_downloads
-from unicon.api.guard import PREFIX, ContestAtPath, TaskAtPath
+from unicon.api.guard import PREFIX, ContestSeen, TaskAtPath, TaskSeen
 from unicon.schemas.contest_home import (
     ContestHome,
     ContestSummary,
@@ -90,10 +90,8 @@ async def list_my_contests(session: CurrentSession) -> tuple[contest_home.Contes
     summary="The contest's home",
     response_model=ContestHome,
 )
-async def get_contest_home(
-    session: CurrentSession, scope: ContestAtPath
-) -> contest_home.ContestHome:
-    return await contest_home.home(session, contests.contest_id_of(scope))
+async def get_contest_home(seen: ContestSeen) -> contest_home.ContestHome:
+    return await contest_home.home(seen)
 
 
 @router.get(
@@ -102,8 +100,8 @@ async def get_contest_home(
     summary="A released task's page",
     response_model=TaskPage,
 )
-async def get_task_page(session: CurrentSession, scope: TaskAtPath) -> contest_home.TaskPage:
-    return await contest_home.task(session, tasks.task_id_of(scope))
+async def get_task_page(seen: TaskSeen) -> contest_home.TaskPage:
+    return await contest_home.task(seen)
 
 
 @router.get(

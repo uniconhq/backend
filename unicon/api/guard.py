@@ -1,21 +1,23 @@
-"""The one check in front of every organiser route, and the URL of each kind
-of scope beside it. The action a route calls takes the `Organiser` the guard
-hands it and reads no roles of its own, so a request reads them once.
+"""The one check in front of every route under an org, and the URL of each kind
+of scope beside it. An organiser's route asks for a role with `require`,
+`listing` or `anywhere`, and an entrant's for the contest or the task to be one
+the caller sees. The action a route calls takes what its guard read, so a
+request reads it once; forge checks an organiser's role again from it.
 
 For an organiser route a part of the path that is not there is `forbidden`
 like a scope the caller may not reach, so the routes tell nobody else what
-exists. `ContestAtPath` and `TaskAtPath`, for the routes an entrant calls,
-are `not_found` in fixed words instead, so hidden and missing read alike.
+exists. For an entrant's route both are `not_found` in the same words.
 """
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends
-from forge.api import access, names
+from forge.api import access, contests, names, release, tasks
 from forge.api.access import Organiser
 from forge.api.errors import Forbidden
-from forge.api.types import Role, Scope, ScopeKind, Session
+from forge.api.release import SeenContest, SeenTask
+from forge.api.types import Role, Scope, ScopeKind
 
 from unicon.api.deps import CurrentSession
 
@@ -38,111 +40,88 @@ ContestAtPath = Annotated[Scope, Depends(_contest)]
 TaskAtPath = Annotated[Scope, Depends(_task)]
 
 
+async def _org_names(org: str) -> tuple[str, ...]:
+    return (org,)
+
+
+async def _contest_names(org: str, contest: str) -> tuple[str, ...]:
+    return org, contest
+
+
+async def _task_names(org: str, contest: str, task: str) -> tuple[str, ...]:
+    return org, contest, task
+
+
+NAMES = {
+    ScopeKind.ORG: _org_names,
+    ScopeKind.CONTEST: _contest_names,
+    ScopeKind.TASK: _task_names,
+}
+
+
 def require(role: Role, at: ScopeKind = ScopeKind.ORG) -> Callable[..., Awaitable[Organiser]]:
     """For a route under the `at` prefix that needs `role` there, counting
     roles held at broader scopes.
     """
-    return GUARDS[at](role)
 
-
-Guard = Callable[..., Awaitable[Organiser]]
-
-
-def _at_org(role: Role) -> Guard:
-    async def guard(session: CurrentSession, org: str) -> Organiser:
-        return await access.organiser_at(session, role, org)
+    async def guard(
+        session: CurrentSession, place: Annotated[tuple[str, ...], Depends(NAMES[at])]
+    ) -> Organiser:
+        return await access.organiser_at(session, role, *place)
 
     return guard
 
 
-def _at_contest(role: Role) -> Guard:
-    async def guard(session: CurrentSession, org: str, contest: str) -> Organiser:
-        return await access.organiser_at(session, role, org, contest)
-
-    return guard
-
-
-def _at_task(role: Role) -> Guard:
-    async def guard(session: CurrentSession, org: str, contest: str, task: str) -> Organiser:
-        return await access.organiser_at(session, role, org, contest, task)
-
-    return guard
-
-
-GUARDS: dict[ScopeKind, Callable[[Role], Guard]] = {
-    ScopeKind.ORG: _at_org,
-    ScopeKind.CONTEST: _at_contest,
-    ScopeKind.TASK: _at_task,
-}
-
-
-def anywhere(at: ScopeKind = ScopeKind.ORG) -> Guard:
-    """For a route under the `at` prefix, an org or a contest, open to anyone
-    holding a role there or at anything in it; the action narrows what each
-    reads to where they hold one.
+def listing(at: ScopeKind = ScopeKind.ORG) -> Callable[..., Awaitable[Organiser | None]]:
+    """For a list under the `at` prefix, an org or a contest, that answers
+    with the ones the caller holds a role in: None when they hold no role
+    there or in it.
     """
-    return ANYWHERE[at]
 
-
-async def _held_under(session: Session, org: str, contest: str | None = None) -> Organiser:
-    """The caller as an observer of the scope, or, holding no role there, at
-    a scope in it where they hold one; forge decides which.
-    """
-    held = await access.holder_at(session, org, contest)
-    if held is None:
-        address = "/".join(part for part in (org, contest) if part is not None)
-        raise Forbidden(
-            f"This needs a role at {address} or at something in it. Ask an admin of "
-            f"{address} if you need one."
-        )
-    return held
-
-
-def _anywhere_in_org() -> Guard:
-    async def guard(session: CurrentSession, org: str) -> Organiser:
-        return await _held_under(session, org)
+    async def guard(
+        session: CurrentSession, place: Annotated[tuple[str, ...], Depends(NAMES[at])]
+    ) -> Organiser | None:
+        return await access.holder_at(session, *place)
 
     return guard
 
 
-def _anywhere_in_contest() -> Guard:
-    async def guard(session: CurrentSession, org: str, contest: str) -> Organiser:
-        return await _held_under(session, org, contest)
+def anywhere(at: ScopeKind = ScopeKind.ORG) -> Callable[..., Awaitable[Organiser]]:
+    """As `listing`, and refused when they hold none."""
+
+    async def guard(
+        held: Annotated[Organiser | None, Depends(listing(at))],
+        place: Annotated[tuple[str, ...], Depends(NAMES[at])],
+    ) -> Organiser:
+        if held is None:
+            address = "/".join(place)
+            raise Forbidden(
+                f"This needs a role at {address} or at something in it. Ask an admin of "
+                f"{address} if you need one."
+            )
+        return held
 
     return guard
 
 
-ANYWHERE: dict[ScopeKind, Guard] = {
-    ScopeKind.ORG: _anywhere_in_org(),
-    ScopeKind.CONTEST: _anywhere_in_contest(),
-}
-
-
-Lister = Callable[..., Awaitable[Organiser | None]]
-
-
-def listing(at: ScopeKind = ScopeKind.ORG) -> Lister:
-    """For a list under the `at` prefix that answers with the ones the
-    caller holds a role in: None when they hold no role there or in it.
-    """
-    return LISTING[at]
-
-
-def _listing_in_org() -> Lister:
-    async def guard(session: CurrentSession, org: str) -> Organiser | None:
-        return await access.holder_at(session, org)
+def _sees_contest() -> Callable[..., Awaitable[SeenContest]]:
+    async def guard(session: CurrentSession, scope: ContestAtPath) -> SeenContest:
+        return await release.seen(session, contests.contest_id_of(scope))
 
     return guard
 
 
-def _listing_in_contest() -> Lister:
-    async def guard(session: CurrentSession, org: str, contest: str) -> Organiser | None:
-        return await access.holder_at(session, org, contest)
+def _sees_task(rule: release.Rule) -> Callable[..., Awaitable[SeenTask]]:
+    async def guard(session: CurrentSession, scope: TaskAtPath) -> SeenTask:
+        return await release.seen_task(session, tasks.task_id_of(scope), rule)
 
     return guard
 
 
-LISTING: dict[ScopeKind, Lister] = {
-    ScopeKind.ORG: _listing_in_org(),
-    ScopeKind.CONTEST: _listing_in_contest(),
-}
+ContestSeen = Annotated[SeenContest, Depends(_sees_contest())]
+TaskSeen = Annotated[SeenTask, Depends(_sees_task(release.visible))]
+"""A task whose page the caller may read."""
+TaskReleased = Annotated[SeenTask, Depends(_sees_task(release.released))]
+"""As `TaskSeen`, and once the contest is archived: what the caller made there."""
+TaskReached = Annotated[SeenTask, Depends(_sees_task(release.reached))]
+"""As `TaskReleased`, and once withdrawn, so a submit is told that it was."""

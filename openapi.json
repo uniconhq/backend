@@ -3452,7 +3452,7 @@
         "type": "object"
       },
       "Leaderboard": {
-        "description": "One leaderboard as the caller reads it: the sort keys `dropped`,\nhidden on a row served or not listed, its rows cut to its audience, and\n`frozen_from`, null when nothing is frozen for the caller. `as_organiser`\nsays the caller reads it as an organiser, and organisers alone are told a header's\nbounds.",
+        "description": "One leaderboard as the caller reads it: the sort keys `dropped`,\nhidden on a row served, its rows cut to its audience, and\n`frozen_from`, null when nothing is frozen for the caller. `as_organiser`\nsays the caller reads it as an organiser, and organisers alone are told a header's\nbounds.",
         "properties": {
           "as_organiser": {
             "title": "As Organiser",
@@ -3746,7 +3746,7 @@
         "type": "object"
       },
       "LeaderboardRow": {
-        "description": "A row on the leaderboard: its place, shared by rows equal on every sort\nkey, null on a leaderboard with no `sort`, when a sort key was dropped for\nthe caller, and on a leaderboard showing them only their own row;\n`frozen`, how many of its submissions the freeze keeps from the caller; and\n`grading`, how many of its submissions still grade, null unless the row\nis the caller's own or they read it as an organiser.",
+        "description": "A row on the leaderboard: its place, shared by rows equal on every sort\nkey, null on a leaderboard with no `sort`, when the caller is not given\nevery sort key, and on a leaderboard showing them only their own row;\n`frozen`, how many of its submissions the freeze keeps from the caller; and\n`grading`, how many of its submissions still grade, null unless the row\nis the caller's own or they read it as an organiser.",
         "properties": {
           "cells": {
             "items": {
@@ -6237,7 +6237,7 @@
         "type": "object"
       },
       "RegradeSummary": {
-        "description": "A task's latest regrade of many as the contest's page shows it, \"Regrade\nof A: 120 graded\": `label`, the letter of its place in the contest's\n`tasks`, null once the contest no longer lists it; `cause`, a organisers\n`rejudge` or the `save` that published `publication`;\n`started_by_name`, null when Forgejo does not say; and how many it\n`graded`, finishing with a result (`regraded` and `new` together). It\nstays until a newer regrade of the task replaces it or a manager of the\ntask dismisses it.",
+        "description": "A task's latest regrade of many as the contest's page shows it, \"Regrade\nof A: 120 graded\": `label`, the letter of its place in the contest's\n`tasks`, null once the contest no longer lists it; `cause`, a manager's\n`rejudge` or the `save` that published `publication`;\n`started_by_name`, null when Forgejo does not say; and how many it\n`graded`, finishing with a result (`regraded` and `new` together). It\nstays until a newer regrade of the task replaces it or a manager of the\ntask dismisses it.",
         "properties": {
           "cause": {
             "$ref": "#/components/schemas/RegradeCause"
@@ -7551,7 +7551,7 @@
         "type": "object"
       },
       "ShowPreviewRequest": {
-        "description": "An organisers' preview of a draft `show`: the draft, as `scoring.show` in\n`task.yaml` holds it, and the moment to read it at.",
+        "description": "An organiser's preview of a draft `show`: the draft, as `scoring.show` in\n`task.yaml` holds it, and the moment to read it at.",
         "properties": {
           "moment": {
             "enum": [
@@ -8943,6 +8943,24 @@
           "href"
         ],
         "title": "TreeEntry",
+        "type": "object"
+      },
+      "UnlistedTask": {
+        "description": "A task of the contest that its settings do not list. Taking it out\nremoves it while it has no `submissions`; one that has some can only be\nlisted in the settings again.",
+        "properties": {
+          "submissions": {
+            "title": "Submissions",
+            "type": "integer"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Named"
+          }
+        },
+        "required": [
+          "task",
+          "submissions"
+        ],
+        "title": "UnlistedTask",
         "type": "object"
       },
       "UpdateOrg": {
@@ -12823,7 +12841,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/organise/entrants/{entrant_id}/members/{user_id}": {
       "delete": {
-        "description": "Null when that leaves the entrant with nobody and no submissions,\nwhich goes too.",
+        "description": "Null when that leaves the entrant with nobody and no submissions,\nwhich goes too. The last member of an entrant that has submitted is\nrefused with `entrant_has_submissions`: remove the entrant instead.",
         "operationId": "removeEntrantMember",
         "parameters": [
           {
@@ -13604,7 +13622,7 @@
     },
     "/api/v1/orgs/{org}/contests/{contest}/organise/tasks": {
       "get": {
-        "description": "Every task the contest's `tasks` lists that the caller holds a role\nat or above, in that order. A task the contest does not list is not\nhere.",
+        "description": "Every task the contest's `tasks` lists that the caller holds a role\nat or above, in that order. A task the contest does not list is at\n`/organise/tasks/unlisted`.",
         "operationId": "listTaskStandings",
         "parameters": [
           {
@@ -13653,6 +13671,62 @@
           }
         },
         "summary": "The contest's tasks in its order, each with where it stands and its timeline",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org}/contests/{contest}/organise/tasks/unlisted": {
+      "get": {
+        "description": "By name, for the task's own `take-out` to remove: a removal that\nstopped halfway leaves one, and so does an entry deleted from\n`contest.yaml`. Needs the manager role at the contest.",
+        "operationId": "listUnlistedTasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org",
+            "required": true,
+            "schema": {
+              "title": "Org",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contest",
+            "required": true,
+            "schema": {
+              "title": "Contest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnlistedTask"
+                  },
+                  "title": "Response Listunlistedtasks",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error, as an RFC 9457 problem document. `code` names it."
+          }
+        },
+        "summary": "The contest's tasks that its settings do not list",
         "tags": [
           "tasks"
         ]
@@ -18196,7 +18270,7 @@
         ]
       },
       "post": {
-        "description": "The same `idempotency_key` sent again answers with the submission it\nmade and makes nothing.",
+        "description": "The same `idempotency_key` sent again answers with the submission it\nmade and makes nothing. One answered with a 503 and sent again unchanged\nwithin the hour counts from when it first arrived, so a close in between\ndoes not refuse it.",
         "operationId": "createSubmission",
         "parameters": [
           {

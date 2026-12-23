@@ -5,6 +5,7 @@ database is migrated by forge's own command, `unicon-forge migrate`.
 
 import argparse
 import asyncio
+import gc
 import json
 import sys
 from collections.abc import Awaitable, Callable
@@ -74,8 +75,12 @@ def _serve(host: str, port: int) -> int:
     log.setup()
     import uvicorn
 
+    app = create_app()
+    # A full collection stops every request while it runs. What is loaded by now
+    # stays for good, so no collection needs to look at it again.
+    gc.freeze()
     uvicorn.run(
-        create_app(),
+        app,
         host=host,
         port=port,
         loop=f"{__name__}:event_loop",

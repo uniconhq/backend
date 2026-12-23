@@ -169,6 +169,16 @@ class TaskStanding(BaseModel):
     marks: int | None
 
 
+class UnlistedTask(BaseModel):
+    """A task of the contest that its settings do not list. Taking it out
+    removes it while it has no `submissions`; one that has some can only be
+    listed in the settings again.
+    """
+
+    task: Named
+    submissions: int
+
+
 class TakeOutRequest(BaseModel):
     """What taking a task out of its contest should do, as the task list's
     `take_out` said when the dialog asked.

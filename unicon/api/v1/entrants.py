@@ -14,7 +14,7 @@ from forge.api.access import Organiser
 from forge.api.types import ContestId, Role, ScopeKind
 
 from unicon.api.deps import CurrentSession
-from unicon.api.guard import PREFIX, ContestAtPath, require
+from unicon.api.guard import PREFIX, ContestAtPath, ContestSeen, require
 from unicon.schemas.entrants import (
     ApproveRequest,
     Entrant,
@@ -56,15 +56,11 @@ def _contest(organiser: Organiser) -> ContestId:
     status_code=CREATED,
     response_model=Entrant,
 )
-async def register(
-    session: CurrentSession, scope: ContestAtPath, body: RegisterRequest
-) -> entrants.Entrant:
+async def register(seen: ContestSeen, body: RegisterRequest) -> entrants.Entrant:
     """Pending until an organiser decides it, or approved at once when it is
     complete and the caller came in by a way that approves straight away.
     """
-    return await entrants.register(
-        session, contests.contest_id_of(scope), name=body.name, code=body.code
-    )
+    return await entrants.register(seen, name=body.name, code=body.code)
 
 
 @router.get(
@@ -265,7 +261,8 @@ async def remove_member(
     organiser: ContestManager, entrant_id: uuid.UUID, user_id: int
 ) -> entrants.Entrant | None:
     """Null when that leaves the entrant with nobody and no submissions,
-    which goes too.
+    which goes too. The last member of an entrant that has submitted is
+    refused with `entrant_has_submissions`: remove the entrant instead.
     """
     return await entrants.remove_member(organiser, _contest(organiser), entrant_id, user_id)
 

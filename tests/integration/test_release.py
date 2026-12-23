@@ -47,12 +47,7 @@ async def test_a_task_is_released_to_a_person_once_it_is_published_scheduled_and
     await sign_in_as(client, sum_task, 8)
     after = await client.get(f"{product}/release")
 
-    assert before.json() == {
-        "released": False,
-        "visible": False,
-        "open": False,
-        "closed": "not_released",
-    }
+    assert (before.status_code, before.json()["detail"]) == (404, "There is no such task.")
     assert after.json() == {"released": True, "visible": True, "open": True, "closed": None}
 
 

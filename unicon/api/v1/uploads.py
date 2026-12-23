@@ -13,7 +13,7 @@ from forge.api.access import Organiser
 from forge.api.types import Role, ScopeKind
 
 from unicon.api.deps import Arrived, CurrentSession
-from unicon.api.guard import PREFIX, TaskAtPath, require
+from unicon.api.guard import PREFIX, TaskReached, require
 from unicon.schemas.uploads import (
     FinishParts,
     PartUploadRequest,
@@ -31,6 +31,10 @@ router = APIRouter(prefix=TASK, tags=["submissions"])
 TaskManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.TASK))]
 
 
+def _place(organiser: Organiser) -> part_uploads.TaskPlace:
+    return part_uploads.TaskPlace(tasks.task_id_of(organiser.scope))
+
+
 @router.post(
     "/uploads",
     operation_id="requestUploadSlot",
@@ -39,15 +43,14 @@ TaskManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.TASK)
     response_model=UploadSlot,
 )
 async def request_upload_slot(
-    arrived: Arrived, session: CurrentSession, scope: TaskAtPath, body: UploadRequest
+    arrived: Arrived, seen: TaskReached, body: UploadRequest
 ) -> uploads.Slot:
     """`ready` for a file Forgejo already holds, which needs no upload at
     all. A path the input does not take is `invalid_inputs` and a file over
     the input's `max_size` `too_large`.
     """
     return await uploads.slot(
-        session,
-        tasks.task_id_of(scope),
+        seen,
         input=body.input,
         filename=body.filename,
         size=body.size,
@@ -64,14 +67,12 @@ async def request_upload_slot(
     summary="Say an upload's bytes are there",
     response_model=Upload,
 )
-async def complete_upload(
-    session: CurrentSession, scope: TaskAtPath, upload: uuid.UUID
-) -> uploads.Upload:
+async def complete_upload(seen: TaskReached, upload: uuid.UUID) -> uploads.Upload:
     """`upload_not_ready` when Forgejo does not hold the object yet.
     Forgejo keeps nothing that is not what its address named, so an upload
     either arrived as declared or did not arrive.
     """
-    return await uploads.complete(session, tasks.task_id_of(scope), upload)
+    return await uploads.complete(seen, upload)
 
 
 @router.post(
@@ -100,9 +101,9 @@ async def start_task_part_upload(
     response_model=list[part_uploads.Transfer],
 )
 async def list_task_part_uploads(
-    session: CurrentSession, scope: TaskAtPath
+    session: CurrentSession, organiser: TaskManager
 ) -> tuple[part_uploads.Transfer, ...]:
-    return await part_uploads.opened(session, part_uploads.TaskPlace(tasks.task_id_of(scope)))
+    return await part_uploads.opened(session, _place(organiser))
 
 
 @router.get(
@@ -112,22 +113,18 @@ async def list_task_part_uploads(
     response_model=part_uploads.Transfer,
 )
 async def read_task_part_upload(
-    session: CurrentSession, scope: TaskAtPath, upload: uuid.UUID
+    session: CurrentSession, organiser: TaskManager, upload: uuid.UUID
 ) -> part_uploads.Transfer:
-    return await part_uploads.read(
-        session, upload, place=part_uploads.TaskPlace(tasks.task_id_of(scope))
-    )
+    return await part_uploads.read(session, upload, place=_place(organiser))
 
 
 @router.post(
     "/organise/part-uploads/{upload}/sign", operation_id="signTaskUploadParts", tags=["files"]
 )
 async def sign_task_upload_parts(
-    session: CurrentSession, scope: TaskAtPath, upload: uuid.UUID, body: SignParts
+    session: CurrentSession, organiser: TaskManager, upload: uuid.UUID, body: SignParts
 ) -> dict[int, str]:
-    return await part_uploads.sign(
-        session, upload, body.numbers, place=part_uploads.TaskPlace(tasks.task_id_of(scope))
-    )
+    return await part_uploads.sign(session, upload, body.numbers, place=_place(organiser))
 
 
 @router.post(
@@ -137,13 +134,13 @@ async def sign_task_upload_parts(
     response_model=part_uploads.Transfer,
 )
 async def finish_task_part_upload(
-    session: CurrentSession, scope: TaskAtPath, upload: uuid.UUID, body: FinishParts
+    session: CurrentSession, organiser: TaskManager, upload: uuid.UUID, body: FinishParts
 ) -> part_uploads.Transfer:
     return await part_uploads.finish(
         session,
         upload,
         [(part.number, part.etag) for part in body.parts],
-        place=part_uploads.TaskPlace(tasks.task_id_of(scope)),
+        place=_place(organiser),
     )
 
 
@@ -154,8 +151,6 @@ async def finish_task_part_upload(
     response_model=part_uploads.Transfer,
 )
 async def abort_task_part_upload(
-    session: CurrentSession, scope: TaskAtPath, upload: uuid.UUID
+    session: CurrentSession, organiser: TaskManager, upload: uuid.UUID
 ) -> part_uploads.Transfer:
-    return await part_uploads.abort(
-        session, upload, place=part_uploads.TaskPlace(tasks.task_id_of(scope))
-    )
+    return await part_uploads.abort(session, upload, place=_place(organiser))

@@ -5,7 +5,7 @@ from forge.api import marks, tasks
 from forge.api.types import ScopeKind
 
 from unicon.api.deps import CurrentSession
-from unicon.api.guard import PREFIX, TaskAtPath
+from unicon.api.guard import PREFIX, TaskAtPath, TaskReleased
 from unicon.api.v1.submissions import Number
 from unicon.schemas.marks import Marks
 
@@ -20,8 +20,8 @@ TASK = PREFIX[ScopeKind.TASK]
     summary="The marks the caller's entrant holds on the task",
     response_model=Marks,
 )
-async def get_my_marks(session: CurrentSession, scope: TaskAtPath) -> marks.Marks:
-    return await marks.held(session, tasks.task_id_of(scope))
+async def get_my_marks(seen: TaskReleased) -> marks.Marks:
+    return await marks.held(seen)
 
 
 @router.put(

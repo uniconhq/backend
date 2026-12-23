@@ -25,6 +25,7 @@ from forge.api import (
     files,
     landing,
     names,
+    release,
     submissions,
     tasks,
     uploads,
@@ -124,7 +125,8 @@ async def download_door(
 async def _submitted(session: Session, asked: Download) -> Door:
     assert asked.number is not None
     scope = await names.scope_at(asked.org, asked.contest, asked.task)
-    return await submissions.download(session, tasks.task_id_of(scope), asked.number, asked.path)
+    seen = await release.seen_task(session, tasks.task_id_of(scope), release.released)
+    return await submissions.download(seen, asked.number, asked.path)
 
 
 async def _shown_input(session: Session | None, asked: InputDownload) -> tuple[Door, str]:
@@ -135,8 +137,9 @@ async def _shown_input(session: Session | None, asked: InputDownload) -> tuple[D
     task = tasks.task_id_of(scope)
     if asked.number is not None:
         assert session is not None and asked.group is not None and asked.place is not None
+        seen = await release.seen_task(session, task, release.released)
         found = await submissions.shown_input(
-            session, task, asked.number, asked.group, asked.place, asked.name, asked.path
+            seen, asked.number, asked.group, asked.place, asked.name, asked.path
         )
     elif session is not None:
         found = await contest_home.shown_input(

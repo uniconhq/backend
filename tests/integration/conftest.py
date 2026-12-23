@@ -237,9 +237,12 @@ def unicon(held_setup: Setup, monkeypatch: pytest.MonkeyPatch) -> Command:
 async def sign_in(
     client: httpx.AsyncClient, fake: FakeAdapters, next_path: str = "/"
 ) -> httpx.Response:
-    """Returns the callback response, which carries the session cookie."""
+    """Returns the callback response, which carries the session cookie; every
+    request after it says the page was opened for whoever signed in.
+    """
     started = await client.get("/api/v1/auth/login", params={"next": next_path})
     assert started.status_code == 302
+    client.headers["X-Unicon-User"] = str(fake.signed_in_user_id)
     return await client.get(fake.consent_redirect(started.headers["location"]))
 
 

@@ -65,6 +65,11 @@ enable_error_code = [
 plugins = ["pydantic.mypy"]
 files = ["unicon", "tests"]
 
+[[tool.mypy.overrides]]
+# What one of these imports is what it offers.
+module = ["forge.api.*", "forge.testing"]
+implicit_reexport = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

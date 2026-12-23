@@ -121,7 +121,7 @@ class RegradeCounts(BaseModel):
 class RegradeSummary(BaseModel):
     """A task's latest regrade of many as the contest's page shows it, "Regrade
     of A: 120 graded": `label`, the letter of its place in the contest's
-    `tasks`, null once the contest no longer lists it; `cause`, a organisers
+    `tasks`, null once the contest no longer lists it; `cause`, a manager's
     `rejudge` or the `save` that published `publication`;
     `started_by_name`, null when Forgejo does not say; and how many it
     `graded`, finishing with a result (`regraded` and `new` together). It

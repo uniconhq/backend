@@ -11,7 +11,7 @@ from forge.api.access import Organiser
 from forge.api.types import Role, ScopeKind
 
 from unicon.api.deps import CurrentSession
-from unicon.api.guard import PREFIX, ContestAtPath, require
+from unicon.api.guard import PREFIX, ContestSeen, require
 from unicon.schemas.threads import (
     CommentRequest,
     PublicAnswerRequest,
@@ -37,15 +37,12 @@ ContestManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.CO
     status_code=status.HTTP_201_CREATED,
     response_model=Question,
 )
-async def ask_question(
-    session: CurrentSession, scope: ContestAtPath, body: QuestionRequest
-) -> Question:
+async def ask_question(seen: ContestSeen, body: QuestionRequest) -> Question:
     """Asked as the caller. A task that is not released to them is
     `not_found`, and an empty or too long title or text `invalid_message`.
     """
     return await questions.ask(
-        session,
-        contests.contest_id_of(scope),
+        seen,
         title=body.title,
         body=body.body,
         task=body.task,
@@ -59,9 +56,9 @@ async def ask_question(
     summary="The caller's own questions in the contest",
     response_model=list[Question],
 )
-async def list_my_questions(session: CurrentSession, scope: ContestAtPath) -> tuple[Question, ...]:
+async def list_my_questions(seen: ContestSeen) -> tuple[Question, ...]:
     """Oldest first, each with every message under it."""
-    return await questions.mine(session, contests.contest_id_of(scope))
+    return await questions.mine(seen)
 
 
 @router.post(
@@ -70,13 +67,10 @@ async def list_my_questions(session: CurrentSession, scope: ContestAtPath) -> tu
     summary="Comment again on one's own question",
     response_model=Question,
 )
-async def follow_up_question(
-    session: CurrentSession, scope: ContestAtPath, number: int, body: CommentRequest
-) -> Question:
+async def follow_up_question(seen: ContestSeen, number: int, body: CommentRequest) -> Question:
     """On an answered question this takes the mark off and opens it."""
     return await questions.follow_up(
-        session,
-        contests.contest_id_of(scope),
+        seen,
         number,
         body=body.body,
         idempotency_key=body.idempotency_key,

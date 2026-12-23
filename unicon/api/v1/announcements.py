@@ -6,12 +6,11 @@ stays readable, and one closed by mistake is reopened.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
-from forge.api import announcements, contests, tasks
+from forge.api import announcements
 from forge.api.access import Organiser
 from forge.api.types import Role, ScopeKind
 
-from unicon.api.deps import CurrentSession
-from unicon.api.guard import PREFIX, ContestAtPath, TaskAtPath, require
+from unicon.api.guard import PREFIX, ContestSeen, TaskSeen, require
 from unicon.schemas.threads import AnnouncementRequest
 
 CONTEST = PREFIX[ScopeKind.CONTEST]
@@ -27,13 +26,11 @@ reading = APIRouter(tags=["announcements"])
     summary="The open announcements of a contest and its released tasks",
     response_model=list[Announcement],
 )
-async def list_contest_announcements(
-    session: CurrentSession, scope: ContestAtPath
-) -> tuple[Announcement, ...]:
+async def list_contest_announcements(seen: ContestSeen) -> tuple[Announcement, ...]:
     """The contest's own first, then each released task's in the contest's
     order, each oldest first.
     """
-    return await announcements.contest(session, contests.contest_id_of(scope))
+    return await announcements.contest(seen)
 
 
 @reading.get(
@@ -42,11 +39,9 @@ async def list_contest_announcements(
     summary="The open announcements of a released task",
     response_model=list[Announcement],
 )
-async def list_task_announcements(
-    session: CurrentSession, scope: TaskAtPath
-) -> tuple[Announcement, ...]:
+async def list_task_announcements(seen: TaskSeen) -> tuple[Announcement, ...]:
     """Oldest first."""
-    return await announcements.task(session, tasks.task_id_of(scope))
+    return await announcements.task(seen)
 
 
 def router_at(kind: ScopeKind) -> APIRouter:

@@ -112,13 +112,13 @@ async def test_a_code_is_asked_for_only_when_a_code_would_let_the_caller_in(
 ) -> None:
     await run_contest(client, visibility="everyone")
     await _settings(
-        client, world, "registration:\n  ways: [{signup: {name: Guests, code: sesame}}]\n"
+        client, world, "registration:\n  ways: [{signup: {name: Guests, code: opensesame}}]\n"
     )
     await sign_in_as(client, world, 20)
 
     asked = (await client.get(MINE)).json()
     wrong = await client.post(ENTRANTS, json={"code": "open"}, headers=ORIGIN)
-    right = await client.post(ENTRANTS, json={"code": "sesame"}, headers=ORIGIN)
+    right = await client.post(ENTRANTS, json={"code": "opensesame"}, headers=ORIGIN)
 
     assert (asked["can_register"], asked["asks_code"]) == (True, True)
     assert (wrong.status_code, wrong.json()["code"]) == (403, "wrong_invite_code")

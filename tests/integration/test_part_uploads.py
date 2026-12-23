@@ -7,9 +7,10 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
+from forge.api.types import Role
 from forge.testing import FakeAdapters, Setup
 
-from tests.integration.conftest import ORIGIN, TASK, run_contest, sign_in_as, starting
+from tests.integration.conftest import ORIGIN, SUM, TASK, run_contest, sign_in_as, starting
 
 
 async def _sent(client: httpx.AsyncClient, fake: FakeAdapters, base: str, body: bytes) -> str:
@@ -122,6 +123,7 @@ async def test_another_owner_cannot_operate_a_task_transfer(
     assert started.status_code == 201
     upload = started.json()["id"]
     assert isinstance(upload, str)
+    await world.orgs.grant_role(20, SUM, Role.MANAGER)
     await sign_in_as(client, world, 20)
     if operation == "read":
         result = await client.get(f"{base}/{upload}")

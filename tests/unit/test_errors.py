@@ -62,6 +62,7 @@ CASES = [
     (errors.InvalidInputs, 422),
     (errors.InvalidIdempotencyKey, 422),
     (PayloadTooLarge, 413),
+    (errors.NotReady, 503),
 ]
 
 
@@ -70,19 +71,14 @@ def test_each_error_has_its_own_status(error: type[UniconError], status: int) ->
     assert status_of(error("no")) == status
 
 
-ANSWERED_ELSEWHERE = {"not_ready"}
-"""Codes a route answers itself: `/readyz` turns `not_ready` into its own
-503 body, so the table never sees it."""
-
-
 def test_every_error_the_front_door_names_has_a_status() -> None:
     named = {
         found.code
-        for found in (getattr(errors, name) for name in errors.__all__)
+        for found in (getattr(errors, name) for name in dir(errors))
         if isinstance(found, type) and issubclass(found, UniconError) and "code" in vars(found)
     }
 
-    assert named - {UniconError.code} - ANSWERED_ELSEWHERE <= STATUS.keys()
+    assert named - {UniconError.code} <= STATUS.keys()
 
 
 class Surprise(UniconError):

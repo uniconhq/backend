@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import pytest
 from forge.api import identity
+from forge.api.errors import NotReady, Unavailable
 from forge.api.uploads import Door
 from forge.testing import (
     CLASSIC,
@@ -38,6 +39,7 @@ from tests.integration.conftest import (
 
 SOURCE = b"print(sum(map(int, input().split())))\n"
 KEY = "key-0001-aaaa"
+CLOSE = datetime(2026, 9, 26, 15, tzinfo=UTC)
 SUBMISSIONS = f"{TASK}/submissions"
 DOWNLOADS = "/-/downloads/acme/spring/sum"
 DOWNLOAD_DOOR = "/-/downloads/door"
@@ -89,6 +91,41 @@ async def test_a_submit_answers_with_its_queued_grading_and_reads_back(
     started = {**submitted.json(), "grading": {**first, "status": "grading"}}
     assert listed.json() == [started]
     assert one.json() == started
+
+
+@pytest.mark.parametrize("failed_at", ["the session", "Forgejo"])
+async def test_a_submit_the_server_failed_counts_from_its_first_arrival_when_sent_again(
+    client: httpx.AsyncClient,
+    entered: FakeAdapters,
+    clock: FakeClock,
+    failed_at: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    made = await upload(client, entered, SOURCE)
+    other = await upload(client, entered, b"print(2)\n")
+    clock.set(CLOSE - timedelta(seconds=5))
+
+    async def busy(*_: Any) -> None:
+        raise NotReady("The server is busy right now. Try again in a moment.")
+
+    async def unanswered(*_: Any) -> None:
+        raise Unavailable("no answer")
+
+    with monkeypatch.context() as patched:
+        if failed_at == "Forgejo":
+            patched.setattr(entered.workspaces, "record_submission", unanswered)
+        else:
+            patched.setattr(identity, "current", busy)
+        failed = await client.post(SUBMISSIONS, json=_submit_body(made["id"]), headers=ORIGIN)
+    clock.set(CLOSE + timedelta(minutes=1))
+    changed = await client.post(SUBMISSIONS, json=_submit_body(other["id"]), headers=ORIGIN)
+    again = await client.post(SUBMISSIONS, json=_submit_body(made["id"]), headers=ORIGIN)
+
+    assert failed.status_code == 503, failed.text
+    assert "again" in failed.json()["detail"]
+    assert (changed.status_code, changed.json()["code"]) == (403, "task_closed")
+    assert again.status_code == 201, again.text
+    assert again.json()["submitted_at"] == "2026-09-26T14:59:55Z"
 
 
 async def test_a_submission_gives_back_what_it_was_made_with_each_file_where_it_downloads(

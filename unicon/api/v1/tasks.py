@@ -14,8 +14,7 @@ from forge.api.publications import Draft, Preparing, Published
 from forge.api.types import ConflictToken, Edit, Role, ScopeKind, VersionId
 from forge.api.types import Named as NamedRecord
 
-from unicon.api.deps import CurrentSession
-from unicon.api.guard import PREFIX, TaskAtPath, listing, require
+from unicon.api.guard import PREFIX, TaskAtPath, TaskReached, listing, require
 from unicon.api.v1.contest_home import PICTURES
 from unicon.schemas.contests import (
     CreateTask,
@@ -28,6 +27,7 @@ from unicon.schemas.contests import (
     TakeOutRequest,
     TaskDetail,
     TaskStanding,
+    UnlistedTask,
 )
 from unicon.schemas.files import token_of
 from unicon.schemas.publications import (
@@ -91,12 +91,26 @@ async def list_tasks(organiser: ContestHolder) -> tuple[tasks.ListedTask, ...]:
 )
 async def list_task_standings(organiser: ContestHolder) -> tuple[tasks.TaskStanding, ...]:
     """Every task the contest's `tasks` lists that the caller holds a role
-    at or above, in that order. A task the contest does not list is not
-    here.
+    at or above, in that order. A task the contest does not list is at
+    `/organise/tasks/unlisted`.
     """
     if organiser is None:
         return ()
     return await tasks.standing(organiser, contests.contest_id_of(organiser.scope))
+
+
+@router.get(
+    f"{CONTEST}/organise/tasks/unlisted",
+    operation_id="listUnlistedTasks",
+    summary="The contest's tasks that its settings do not list",
+    response_model=list[UnlistedTask],
+)
+async def list_unlisted_tasks(organiser: ContestManager) -> tuple[tasks.UnlistedTask, ...]:
+    """By name, for the task's own `take-out` to remove: a removal that
+    stopped halfway leaves one, and so does an entry deleted from
+    `contest.yaml`. Needs the manager role at the contest.
+    """
+    return await tasks.unlisted(organiser, contests.contest_id_of(organiser.scope))
 
 
 @router.post(
@@ -186,8 +200,8 @@ async def hide_task_results(organiser: TaskManager, body: ResultsRequest) -> res
     operation_id="getTaskRelease",
     summary="Whether the caller sees the task and may submit to it now",
 )
-async def get_task_release(session: CurrentSession, scope: TaskAtPath) -> release.TaskRelease:
-    return await release.of_task(session, tasks.task_id_of(scope))
+async def get_task_release(seen: TaskReached) -> release.TaskRelease:
+    return await release.of_task(seen)
 
 
 @router.get(

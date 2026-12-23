@@ -145,3 +145,33 @@ async def test_the_settings_say_what_keeps_the_contest_from_opening_and_what_a_w
         "ways": [{"signup": {}}],
         "approval": {"invite": "auto", "signup": "manual"},
     }
+
+
+def _nested(deep: int) -> Any:
+    tree: Any = 1
+    for _ in range(deep):
+        tree = {"block": "not", "of": tree}
+    return tree
+
+
+async def test_values_nested_too_deep_are_refused_as_any_wrong_value_is(
+    client: httpx.AsyncClient, sum_task: FakeAdapters
+) -> None:
+    token = (await read(client, f"{CONTEST}/settings"))["token"]
+
+    async def answered(tree: Any) -> list[tuple[int, str]]:
+        saved = await _put(client, {"name": "Spring", "leaderboards": tree}, token)
+        checked = await client.post(
+            "/api/v1/formulas/check",
+            json={
+                "text": "deep",
+                "where": "task",
+                "task": {"value": "total", "values": {"deep": tree}},
+            },
+            headers=ORIGIN,
+        )
+        return [(each.status_code, each.json().get("code", "")) for each in (saved, checked)]
+
+    assert await answered(_nested(149)) == [(422, "invalid_definition"), (200, "")]
+    assert await answered(_nested(151)) == [(422, "validation_error"), (422, "validation_error")]
+    assert await answered(_nested(900)) == [(422, "validation_error"), (422, "validation_error")]
