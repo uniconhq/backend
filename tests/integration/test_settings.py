@@ -1,8 +1,6 @@
 """A contest's settings as their form's values through the routes, and a
 task's as its request: read by an observer, a contest's saved by a manager
-with every comment of the file kept, a task's saved with the task, and the
-refusals a save meets: a stale token, an admin-only key changed by a manager, two
-entries with one name, and an observer's save.
+with nothing else changed, and the refusals a save meets.
 """
 
 from typing import Any
@@ -21,23 +19,10 @@ async def _put(client: httpx.AsyncClient, values: dict[str, Any], token: str | N
     return await prepared(client, response)
 
 
-async def _commented(client: httpx.AsyncClient) -> str:
-    before = await read(client, f"{CONTEST}/files/contest.yaml")
-    text = before["content"].replace("state: draft", "state: draft  # not open yet")
-    text = "# Our spring round.\n" + text
-    written = await client.put(
-        f"{CONTEST}/files/contest.yaml",
-        json={"content": text, "token": before["token"]},
-        headers=ORIGIN,
-    )
-    assert written.status_code == 200
-    return str(text)
-
-
-async def test_saving_the_contests_values_keeps_every_comment(
+async def test_saving_the_contests_values_changes_only_what_the_form_changed(
     client: httpx.AsyncClient, sum_task: FakeForge
 ) -> None:
-    text = await _commented(client)
+    before = await read(client, f"{CONTEST}/files/contest.yaml")
     read_back = await read(client, f"{CONTEST}/settings")
     assert read_back["machines"] == [{"id": "ours", "name": "Our machines (Unicon)"}]
     assert read_back["pool"] == "ours"
@@ -49,7 +34,7 @@ async def test_saving_the_contests_values_keeps_every_comment(
     assert written.status_code == 200
     assert written.json()["version"]
     after = await read(client, f"{CONTEST}/files/contest.yaml")
-    assert after["content"] == text + "description: Two hours\n"
+    assert after["content"] == before["content"] + "description: Two hours\n"
 
 
 async def test_a_task_reads_its_request_and_saves_it_with_the_task(
@@ -82,7 +67,8 @@ async def test_a_task_reads_its_request_and_saves_it_with_the_task(
 
 async def test_a_stale_token_is_a_conflict(client: httpx.AsyncClient, sum_task: FakeForge) -> None:
     settings = await read(client, f"{CONTEST}/settings")
-    await _commented(client)
+    moved = {**settings["values"], "description": "Two hours"}
+    assert (await _put(client, moved, settings["token"])).status_code == 200
 
     stale = await _put(client, settings["values"], settings["token"])
 
@@ -141,3 +127,17 @@ async def test_reading_the_settings_needs_a_role_there(
     refused = await client.get(f"{CONTEST}/settings")
 
     assert refused.status_code in (403, 404)
+
+
+async def test_the_settings_say_what_keeps_the_contest_from_opening_and_what_a_way_in_takes(
+    client: httpx.AsyncClient, sum_task: FakeForge
+) -> None:
+    settings = await read(client, f"{CONTEST}/settings")
+
+    assert settings["opening"] == [
+        {"text": "A · sum: it is not published yet.", "task": "sum", "card": None}
+    ]
+    assert settings["defaults"] == {
+        "ways": [{"signup": {}}],
+        "approval": {"invite": "auto", "signup": "manual"},
+    }

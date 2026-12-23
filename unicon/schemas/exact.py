@@ -1,7 +1,6 @@
 """Numbers as the API serves them: exactly, as a string of plain decimal
-digits, so a score, a key or a reported value reads back as the forge holds
-it, which a JSON number read into a float would not. A number that is not a
-decimal, a third say, is written to 30 significant digits.
+digits, which a JSON number read into a float would not. A number that is
+not a decimal, a third say, is written to 30 significant digits.
 """
 
 import math
@@ -25,7 +24,8 @@ def _rational(value: Any) -> Fraction | None:
             return Fraction(value) if value.is_finite() else None
         case float():
             return Fraction(repr(value)) if math.isfinite(value) else None
-    return None
+        case _:
+            return None
 
 
 def exactly(value: Any) -> Any:
@@ -70,3 +70,11 @@ Values = Annotated[
 """A mapping forge reads or writes as a file, such as a request: a number
 that is not whole goes in as a decimal, as forge reads a file, and out as a
 JSON number, so it reads back as it was saved."""
+
+Tree = Annotated[
+    Any,
+    AfterValidator(_decimals),
+    PlainSerializer(_numbers, when_used="json"),
+]
+"""A block tree, or any value a request holds, read and served as `Values`
+reads and serves the values it holds."""

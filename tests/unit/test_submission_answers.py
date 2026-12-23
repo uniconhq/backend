@@ -1,8 +1,5 @@
-"""What a contestant is answered with is what forge gives and nothing more: a
-grading carries its runs as forge shows them and when it reveals, its
-numbers as exact decimal strings and its text as text, a submission's inputs
-are read leniently from its `submission.json`, and a file's download is
-named after the file, quoted when its name is not plain.
+"""What a contestant is answered with is what forge gives and nothing more,
+its numbers as exact decimal strings.
 """
 
 import json
@@ -103,7 +100,7 @@ def test_a_grading_carries_each_run_with_exact_numbers_outcomes_texts_and_reveal
 
 
 def test_a_run_is_served_with_only_the_fields_its_entry_names() -> None:
-    # #566: a run entry names its fields, so a run may show none of its
+    # A run entry names its fields, so a run may show none of its
     # outputs.
     run = {
         "group": "sample_tests",

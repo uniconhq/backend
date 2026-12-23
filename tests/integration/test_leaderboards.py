@@ -1,12 +1,6 @@
 """The leaderboard, hold and marks routes: each caller reads a leaderboard as its
-audience lets them, staff every leaderboard, row and cell, an entrant and a
-visitor with no cookie a leaderboard for everyone, told what a cell counted only
-on their own row, its numbers exact decimal strings; a manager of the
-contest ends its hold early, asked first, and an observer reads where it
-stands; the contest home carries an entrant's own row of each leaderboard; and a
-row's marks on a task, up to the task's `marks`, refused on another's
-submission and frozen at the row's close, only while a leaderboard reads which
-submissions it marks.
+audience lets them, a manager of the contest ends its hold early, and a row's
+marks on a task, frozen at the row's close.
 """
 
 import re
@@ -68,7 +62,7 @@ async def _settings(
     content = re.sub(r"(?ms)^leaderboards:.*?(?=^\S|\Z)", "", settings["content"])
     content = content.rstrip("\n") + "\n" + leaderboards
     if marks:
-        content = re.sub(r"(?m)^(\s*- id: sum)$", rf"\1\n    marks: {marks}", content)
+        content = re.sub(r"(?m)^(\s*)- id: sum$", rf"\1- id: sum\n\1  marks: {marks}", content)
     written = await client.put(
         f"{CONTEST}/files/contest.yaml",
         json={"encoding": "utf-8", "content": content, "token": settings["token"], "confirm": True},

@@ -1,9 +1,5 @@
-"""Releasing a task's results and taking a release back, over HTTP: each
-route hands forge the task and the confirmation, and answers where the
-task's results stand, with every action, who and when; one sent without
-its confirmation is `confirmation_required` with the words to show; and the
-task's state says where its results stand, never released at first and
-released once a release lands.
+"""Releasing a task's results and taking a release back, over HTTP: one sent
+without its confirmation is `confirmation_required` with the words to show.
 """
 
 from datetime import UTC, datetime

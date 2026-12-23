@@ -1,10 +1,6 @@
 """Making an org, reading what it says about itself, and what its admin
-changes about it afterwards. Creating makes the org before it answers, and
-the caller is its first admin from then on. Whether anyone signed in may
-create an org is the deployment's setting, and forge refuses when it is
-off. Anyone holding a role in the org, at it or at anything in it, reads
-its display name and description as they stand at the forge, and only its
-admin changes them.
+changes about it afterwards. Whether anyone signed in may create an org is
+the deployment's setting.
 """
 
 from typing import Annotated

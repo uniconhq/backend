@@ -1,8 +1,5 @@
-"""The routes a visitor with no session calls. They answer with no cookie at
-all: the public contests, one with its released tasks, and a released task's
-statement. A contest that is not public and a task that is not released
-answer as not found, and every other route of the contestant's and the
-organiser's path refuses a request with no session.
+"""The routes a visitor with no session calls, and every other route of the
+contestant's and the organiser's path refusing a request with no session.
 """
 
 import httpx

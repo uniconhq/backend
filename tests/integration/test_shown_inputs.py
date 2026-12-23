@@ -1,15 +1,6 @@
-"""The inputs a task's `show` shows over HTTP, and the staff preview of a
-draft `show` (#566). The task's page lists the runs whose inputs are shown
-at a moment that has come, by the entry's `of` and the run's place there,
-and the settings shown then; an input that is a file is fetched by its
-address at the download door, saved under its own name, and a folder by
-the address of each file it holds, by whoever reads the page, a visitor
-included where the statement is public, and anything not shown now is not
-found. The owner of a submission fetches the input of a run its result
-shows them, and nobody else does. The preview answers what an entrant would
-read at a moment of a made-up graded submission under the draft, with the
-runs it hides counted, for an observer of the task alone, and needs nothing
-published.
+"""The inputs a task's `show` shows over HTTP, fetched at the download door,
+and the staff preview of a draft `show`, which answers what an entrant would
+read of a made-up graded submission under the draft.
 """
 
 import base64
@@ -253,7 +244,6 @@ async def test_the_preview_answers_what_an_entrant_would_read_of_a_made_up_submi
     assert after.json()["hidden"] == 0
     assert (run["group"], run["place"], run["reports"], run["texts"]) == ("all", 1, [], {})
     assert run["key"] == {"input": {"file": "1.in"}}
-    # An outcome is its first word, in its colour.
     assert run["outcomes"] == [{"word": "accepted", "colour": "green", "title": "verdict"}]
     # The made-up result of each run, by output name.
     [sample] = before.json()["sample"]

@@ -3,7 +3,7 @@ import hashlib
 import httpx
 from forge.testing import CLASSIC_REQUEST, FakeForge
 
-from tests.integration.conftest import BUILT_FILES, ORIGIN, sign_in_as
+from tests.integration.conftest import BUILT_FILES, ORIGIN, sent_in_parts, sign_in_as
 
 
 async def test_an_owner_uploads_saves_replaces_removes_and_versions_files(
@@ -24,29 +24,7 @@ async def test_an_owner_uploads_saves_replaces_removes_and_versions_files(
         8,
     )
     content = b"print(42)\n"
-    slot = await client.post(
-        f"{base}/uploads",
-        json={
-            "path": "scorer/main.py",
-            "size": len(content),
-            "sha256": hashlib.sha256(content).hexdigest(),
-        },
-        headers=ORIGIN,
-    )
-    assert slot.status_code == 201, slot.text
-    upload = slot.json()["id"]
-    door = await client.get(
-        "/-/uploads/door",
-        headers={
-            "X-Original-URI": f"/-/uploads/{upload}",
-            "X-Upload-Length": str(len(content)),
-        },
-    )
-    assert door.status_code == 204, door.text
-    acme.uploads.send(door.headers["X-Forge-Path"], door.headers["X-Forge-Authorization"], content)
-    completed = await client.post(f"{base}/uploads/{upload}/complete", headers=ORIGIN)
-    assert completed.status_code == 200, completed.text
-    assert completed.json()["status"] == "verified"
+    upload = await sent_in_parts(client, acme, f"{base}/part-uploads", "scorer/main.py", content)
     repo = acme.state.repos[("bob", "files.workflow")]
     saved = await client.put(
         f"{base}/draft",
@@ -107,9 +85,7 @@ async def test_an_owner_uploads_saves_replaces_removes_and_versions_files(
     ).status_code == 409
     await sign_in_as(client, acme, 7)
     assert (await client.get(f"{base}/tree")).status_code == 403
-    assert (
-        await client.post(f"{base}/uploads/{upload}/complete", headers=ORIGIN)
-    ).status_code == 404
+    assert (await client.get(f"{base}/part-uploads/{upload}")).status_code == 404
 
 
 async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_frozen_with_by_href(
@@ -132,25 +108,7 @@ async def test_whoever_reads_a_version_lists_and_downloads_the_files_it_was_froz
         8,
     )
     content = b"print(42)\n"
-    slot = await client.post(
-        f"{base}/uploads",
-        json={
-            "path": "scorer/main.py",
-            "size": len(content),
-            "sha256": hashlib.sha256(content).hexdigest(),
-        },
-        headers=ORIGIN,
-    )
-    upload = slot.json()["id"]
-    door = await client.get(
-        "/-/uploads/door",
-        headers={
-            "X-Original-URI": f"/-/uploads/{upload}",
-            "X-Upload-Length": str(len(content)),
-        },
-    )
-    acme.uploads.send(door.headers["X-Forge-Path"], door.headers["X-Forge-Authorization"], content)
-    await client.post(f"{base}/uploads/{upload}/complete", headers=ORIGIN)
+    upload = await sent_in_parts(client, acme, f"{base}/part-uploads", "scorer/main.py", content)
     saved = await client.put(
         f"{base}/draft",
         json={

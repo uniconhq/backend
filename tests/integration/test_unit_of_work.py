@@ -1,7 +1,5 @@
 """An action saves its change before it returns, so a route answers only
-after the change is on disk. An action that fails, at its commit or
-anywhere before, raises out of the call, and the route answers a fault
-rather than the success it would have returned.
+after the change is on disk, and a fault when the action fails.
 """
 
 from collections.abc import AsyncIterator

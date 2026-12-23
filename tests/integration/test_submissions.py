@@ -1,23 +1,17 @@
 """A contestant's submissions through the routes: a submit answered with the
-new submission and its queued grading, the same one read back in the list
-and by its number, what it was made with and one of its files as a download
-nothing in the browser runs, an input given in parts read back part by part
-by its entrant and by staff; the same key sent twice making one submission;
-and the refusals a submit meets, each with its code and what it carries: the
-task's rate with `retry_at` and a `Retry-After` header, the submissions the
-task allows, a key that is not one, and an upload that is not a checked file
-or not the caller's. Another contestant's submission is no such submission,
-and every route needs a session.
+new submission and its queued grading, the same key sent twice making one
+submission, and the refusals a submit meets, each with its code.
 """
 
 import hashlib
 import re
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
+from forge.api import identity
 from forge.api.uploads import Door
 from forge.testing import (
     CLASSIC,
@@ -225,6 +219,43 @@ async def test_a_submit_inside_the_tasks_rate_is_refused_until_it_says(
     assert (later.status_code, later.json()["number"]) == (201, 2)
 
 
+async def test_a_submit_and_a_slot_that_arrive_before_the_close_are_taken_however_slow_the_session(
+    client: httpx.AsyncClient,
+    entered: FakeForge,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The task closes at the contest's end, 15:00. Both arrive a second
+    # before; checking the session, a credential's refresh among it, takes
+    # them past it.
+    made = await upload(client, entered, SOURCE)
+    clock.advance(timedelta(hours=3) - timedelta(seconds=1))
+    real = identity.current
+
+    async def slow(*args: Any, **kwargs: Any) -> Any:
+        clock.advance(timedelta(seconds=30))
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(identity, "current", slow)
+
+    slot = await client.post(
+        f"{TASK}/uploads",
+        json={
+            "input": "code",
+            "filename": "other.py",
+            "size": 2,
+            "sha256": hashlib.sha256(b"x\n").hexdigest(),
+        },
+        headers=ORIGIN,
+    )
+    clock.set(datetime(2026, 9, 26, 14, 59, 59, tzinfo=UTC))
+    submitted = await client.post(SUBMISSIONS, json=_submit_body(made["id"]), headers=ORIGIN)
+
+    assert slot.status_code == 201, slot.text
+    assert submitted.status_code == 201, submitted.text
+    assert submitted.json()["submitted_at"] == "2026-09-26T14:59:59Z"
+
+
 async def test_a_submit_past_the_tasks_submissions_is_refused_with_the_limit(
     client: httpx.AsyncClient, entered: FakeForge, clock: FakeClock
 ) -> None:
@@ -309,12 +340,7 @@ async def _on_tunable(client: httpx.AsyncClient, forge: FakeForge) -> None:
     request["workflow"] = "ada/tunable@v1"
     request["inputs"]["ratio"] = {"entrant": {"max": 0.5}}
     body = {"request": {"request": request, "token": current["token"]}, "confirm": True}
-    asked = await client.post(f"{TASK}/save", json=body, headers=ORIGIN)
-    # A save naming another workflow asks again, naming what it pins.
-    assert asked.json()["code"] == "confirmation_required", asked.text
-    saved = await client.post(
-        f"{TASK}/save", json={**body, "asked": asked.json()["asked"]}, headers=ORIGIN
-    )
+    saved = await client.post(f"{TASK}/save", json=body, headers=ORIGIN)
     assert "number" in saved.json(), saved.text
     await run_pipelines(client, pipelines=("save",))
     await sign_in_as(client, forge, 20)
@@ -424,7 +450,7 @@ async def test_the_submission_routes_need_a_session(
 async def test_a_json_number_as_any_inputs_value_is_refused_not_read_as_true_or_false(
     client: httpx.AsyncClient, entered: FakeForge, value: object
 ) -> None:
-    """A number travels as the text of its digits (#427), and true and false
+    """A number travels as the text of its digits, and true and false
     as themselves: 1, 0 and 1.0 are none of these."""
     made = await upload(client, entered, SOURCE)
     body = _submit_body(made["id"])

@@ -65,7 +65,8 @@ sibling checkout `../forge`. The image then needs that checkout passed in:
 docker build --build-context forge=../forge .
 ```
 
-CI checks out this repo alone, so it only passes with a released forge pinned.
+CI checks forge out beside this repo, as a laptop has it: on a pull request at
+forge's branch of the same name when there is one, otherwise at `main`.
 
 ## Release
 

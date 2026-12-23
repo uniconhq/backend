@@ -1,7 +1,5 @@
-"""The role routes list the holders at a scope with where each holds it,
-grant, move and remove holders, and pass forge's three refusals through
-with their codes: a manager granting admin, the last admin leaving, and a
-contestant of the contest being given a role.
+"""The role routes list, grant, move and remove holders at a scope, and pass
+forge's three refusals through with their codes.
 """
 
 import httpx
@@ -23,6 +21,7 @@ from tests.integration.conftest import (
 ORG_ROLES = f"{ORG}/roles"
 CONTEST_ROLES = f"{CONTEST}/roles"
 TASK_ROLES = f"{TASK}/roles"
+ABILITIES = "/api/v1/roles/abilities"
 
 
 def _held(forge: FakeForge, user_id: int) -> set[tuple[Scope, Role]]:
@@ -157,3 +156,25 @@ async def test_a_role_that_does_not_exist_is_a_validation_error(
 
     assert refused.status_code == 422
     assert refused.json()["code"] == "validation_error"
+
+
+async def test_anyone_signed_in_reads_what_each_role_does_at_each_kind_of_place(
+    client: httpx.AsyncClient, acme: FakeForge
+) -> None:
+    acme.add_user(9, "carol")
+    await sign_in_as(client, acme, 9)
+
+    answer = await client.get(ABILITIES)
+    client.cookies.clear()
+    refused = await client.get(ABILITIES)
+
+    assert answer.status_code == 200, answer.text
+    told = answer.json()
+    assert set(told) == {"org", "contest", "task"}
+    assert [(role, told["task"][role]["below"]) for role in told["task"]] == [
+        ("observer", None),
+        ("manager", "observer"),
+        ("admin", "manager"),
+    ]
+    assert "Make contests." in told["org"]["manager"]["adds"]
+    assert refused.status_code == 401

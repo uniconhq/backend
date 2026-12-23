@@ -1,14 +1,6 @@
 """The save, which is how a task is published, through the routes: the whole
-organiser path from an org through the poller to a publication number; a
-save of the statement that does not change how the task grades; a save
-that does not check, kept as a draft with its errors, which the task then
-shows; the refusals, `task.yaml` written as a file, a manager's change to an
-admin-only file and a grading change while the contest runs, which the same
-save confirmed publishes; a change kept as a draft and published by an
-empty confirmed save; a stale token answered as a conflict; and a removal,
-a path with its token and `remove`, which takes a test's files out with its
-run or replaces them by files of other names, is checked as any other
-state, and is refused as an edit is.
+organiser path from an org through the poller to a publication number, a save
+kept as a draft, the refusals, and a removal.
 """
 
 import re
@@ -243,16 +235,25 @@ async def _written_as_asked(
     return await client.request(method, url, json=confirmed, headers=ORIGIN)
 
 
-async def test_a_file_written_while_the_contest_runs_asks_and_is_confirmed(
+async def test_a_file_saved_while_the_contest_runs_asks_and_is_confirmed(
     client: httpx.AsyncClient, running: FakeForge
 ) -> None:
     statement = await read(client, f"{TASK}/files/statement.md")
 
     written = await _written_as_asked(
         client,
-        "PUT",
-        f"{TASK}/files/statement.md",
-        {"encoding": "utf-8", "content": "Now add.\n", "token": statement["token"]},
+        "POST",
+        f"{TASK}/save",
+        {
+            "changes": [
+                {
+                    "path": "statement.md",
+                    "encoding": "utf-8",
+                    "content": "Now add.\n",
+                    "token": statement["token"],
+                }
+            ]
+        },
     )
     assert (written.status_code, written.json()["number"]) == (200, 2), written.text
 
@@ -376,7 +377,7 @@ async def test_a_save_removes_a_test_and_its_publication_names_the_removal(
         request=await _request(client, RUNS, f"{RUNS}{SECOND}"),
     )
     assert added.json()["number"] == 2, added.text
-    # #625: the publication takes over once its save's steps are run.
+    # The publication takes over once its save's steps are run.
     await run_pipelines(client, pipelines=("save",))
 
     removed = await _save(

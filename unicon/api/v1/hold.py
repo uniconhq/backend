@@ -24,8 +24,6 @@ ContestManager = Annotated[Organiser, Depends(require(Role.MANAGER, ScopeKind.CO
     response_model=HoldState,
 )
 async def get_hold(organiser: ContestObserver) -> hold.HoldState:
-    """Its `from` and `until`, whether it holds now, and who ended it early
-    and when, if anyone did."""
     return await hold.hold_state(organiser, contests.contest_id_of(organiser.scope))
 
 
@@ -36,12 +34,10 @@ async def get_hold(organiser: ContestObserver) -> hold.HoldState:
     response_model=HoldState,
 )
 async def end_hold(organiser: ContestManager, body: HoldRequest) -> hold.HoldState:
-    """From now on every caller reads every row as it stands. Without
-    `confirm`, nothing changes and the answer is `confirmation_required`
-    with `action` `end_hold` and, as its detail, what becomes visible and
-    that this hold cannot be put back. A hold already ended, early or at
-    its `until`, or not started yet, answers as it stands; a contest with
-    no hold is `not_found`. The answer is read once the end has landed.
+    """Without `confirm`, nothing changes and the answer is
+    `confirmation_required` with `action` `end_hold`. A hold already ended
+    or not started yet answers as it stands; a contest with no hold is
+    `not_found`.
     """
     contest = contests.contest_id_of(organiser.scope)
     await hold.end_hold(organiser, contest, confirmed=body.confirm)

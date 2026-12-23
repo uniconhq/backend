@@ -1,12 +1,15 @@
 """Owner-bound multipart routes feed the existing task and workflow saves."""
 
+import asyncio
 import hashlib
+from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from forge.testing import FakeForge, Setup
 
-from tests.integration.conftest import ORIGIN, TASK, run_contest, sign_in_as
+from tests.integration.conftest import ORIGIN, TASK, run_contest, sign_in_as, starting
 
 
 async def _sent(client: httpx.AsyncClient, forge: FakeForge, base: str, body: bytes) -> str:
@@ -43,15 +46,41 @@ async def test_task_parts_are_stored_before_the_existing_file_save_uses_them(
     upload = await _sent(client, world, base, b"task data")
     await held_setup.settle()
     assert (await client.get(f"{base}/{upload}")).json()["status"] == "stored"
-    saved = await client.put(
-        f"{TASK}/files/data.bin",
-        json={"upload": upload, "token": None, "confirm": True},
+    saved = await client.post(
+        f"{TASK}/save",
+        json={"changes": [{"path": "data.bin", "upload": upload, "token": None}], "confirm": True},
         headers=ORIGIN,
     )
     assert saved.status_code == 200, saved.text
     tree = (await client.get(f"{TASK}/tree")).json()
     assert any(row["path"] == "data.bin" and row["upload"]["size"] == 9 for row in tree)
     assert world.objects.uploads == {}
+
+
+async def test_a_copy_the_last_process_left_is_open_again_as_the_app_starts(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    world: FakeForge,
+    held_setup: Setup,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    going = asyncio.Event()
+    store = world.uploads.store
+
+    async def slow(*args: Any, **kwargs: Any) -> None:
+        await going.wait()
+        await store(*args, **kwargs)
+
+    monkeypatch.setattr(world.uploads, "store", slow)
+    base = f"{TASK}/organise/part-uploads"
+    upload = await _sent(client, world, base, b"task data")
+
+    async with starting(app, monkeypatch):
+        listed = (await client.get(base)).json()
+
+    assert [(row["id"], row["status"]) for row in listed] == [(upload, "open")]
+    going.set()
+    await held_setup.settle()
 
 
 async def test_workflow_parts_are_stored_before_the_existing_draft_uses_them(

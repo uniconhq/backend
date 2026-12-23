@@ -1,6 +1,5 @@
-"""What the org routes take. Forge checks the org's name; these models say
-what shape the body has, and hold an org's description to the 255
-characters the forge takes.
+"""What the org routes take. Forge checks the org's name; an org's
+description is held to the 255 characters the forge takes.
 """
 
 from pydantic import BaseModel, Field

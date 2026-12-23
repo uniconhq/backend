@@ -1,14 +1,15 @@
 """The invite routes: an organiser makes, lists, sends again and withdraws a
 scope's invites; the person they are for lists, opens, accepts and declines
-their own, and nobody else can; accepting a place in a contest registers
-them and says so. Forge's refusals come back with their codes,
-a lapsed invite and a manager inviting an admin among them.
+their own, and nobody else can.
 """
 
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 
 import httpx
+import pytest
+from fastapi import FastAPI
 from forge.api.types import Role
 from forge.testing import FakeClock, FakeForge, Setup
 
@@ -21,6 +22,7 @@ from tests.integration.conftest import (
     run_contest,
     sign_in,
     sign_in_as,
+    starting,
 )
 
 CONTEST_INVITES = f"{CONTEST}/invites"
@@ -64,6 +66,32 @@ async def test_an_organiser_invites_by_username_and_the_person_accepts_the_role(
     assert accepted.status_code == 200, accepted.text
     assert (accepted.json()["invite"]["status"], accepted.json()["entered"]) == ("accepted", None)
     assert 20 in world.state.orgs["acme"].roles[(SPRING, Role.OBSERVER)]
+
+
+async def test_a_mail_the_last_process_left_is_failed_as_the_app_starts(
+    app: FastAPI,
+    client: httpx.AsyncClient,
+    world: FakeForge,
+    held_setup: Setup,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    going = asyncio.Event()
+
+    async def slow(_: object) -> None:
+        await going.wait()
+
+    monkeypatch.setattr(world.mail, "send", slow)
+    made = await client.post(
+        CONTEST_INVITES, json={"grants": "observer", "username": "carol"}, headers=ORIGIN
+    )
+    assert made.json()["mail_status"] == "waiting"
+
+    async with starting(app, monkeypatch):
+        [listed] = (await client.get(CONTEST_INVITES)).json()
+
+    assert listed["mail_status"] == "failed"
+    going.set()
+    await held_setup.settle()
 
 
 async def test_nobody_else_lists_opens_accepts_or_declines_someone_elses_invite(

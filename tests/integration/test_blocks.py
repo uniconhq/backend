@@ -1,8 +1,5 @@
 """The catalogue of blocks, read with no session: each block once, with its
-words and its forms, `min` given numbers or a group's runs, and the fold
-names stage 4 gave gone; with the leaves, the facts a value may read and
-the word that skips a run; a program's folder and language, and the
-numbers written out alone, marked so.
+words and its forms, and the leaves, facts and languages beside them.
 """
 
 import httpx

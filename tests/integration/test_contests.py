@@ -1,6 +1,4 @@
-"""Making a contest makes it before the request answers, and the org lists
-it. A name that is taken or breaks the rules is refused. One contest reads
-as the list tells it, for an observer at the contest, without its state and
+"""Making, listing and reading a contest: one reads without its state and
 dates while its settings do not read.
 """
 
@@ -56,7 +54,7 @@ async def test_a_contest_is_made_and_listed(
         }
     ]
     settings = (await client.get(f"{CONTEST}/files/contest.yaml")).json()
-    assert 'name: "Spring 2026"' in settings["content"]
+    assert "name: Spring 2026\n" in settings["content"]
 
 
 async def test_a_name_taken_is_a_conflict(client: httpx.AsyncClient, acme: FakeForge) -> None:
@@ -86,10 +84,9 @@ async def test_a_contest_only_manager_reads_the_contest_with_a_managers_flags(
     await world.orgs.grant_role(20, SPRING, Role.MANAGER)
     await sign_in_as(client, world, 20)
 
-    refused = await client.get(f"{ORG}/contests")
+    listed = await client.get(f"{ORG}/contests")
     read = await client.get(CONTEST)
 
-    assert refused.status_code == 403
     assert read.status_code == 200
     assert read.json() == {
         "name": "spring",
@@ -98,6 +95,7 @@ async def test_a_contest_only_manager_reads_the_contest_with_a_managers_flags(
         "end": "2026-10-03T17:00:00Z",
         "may": MANAGER_MAY,
     }
+    assert listed.json() == [read.json()]
 
 
 async def test_a_task_only_holder_is_refused_the_contest(

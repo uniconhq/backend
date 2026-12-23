@@ -1,13 +1,11 @@
-"""A delayed submission held to the most submissions, over HTTP (#445): one
-retried once its entrant has no room left ends `over_limit`, which the
-organisers' list says beforehand, the retry answers, and its contestant
-reads with the most they reached.
+"""A delayed submission held to the most submissions, over HTTP: one
+retried once its entrant has no room left ends `over_limit`.
 """
 
 import httpx
 from forge.testing import FakeClock, FakeForge
 
-from tests.integration.conftest import ORIGIN, TASK, edit_task, sign_in_as, stuck, upload
+from tests.integration.conftest import MACHINES, ORIGIN, TASK, edit_task, sign_in_as, stuck, upload
 
 SOURCE = b"print(sum(map(int, input().split())))\n"
 
@@ -27,6 +25,7 @@ async def _submit(client: httpx.AsyncClient, forge: FakeForge, key: str) -> str:
         headers=ORIGIN,
     )
     assert submitted.status_code == 201, submitted.text
+    await MACHINES[client].setup.settle()
     grading: str = submitted.json()["grading"]["id"]
     return grading
 

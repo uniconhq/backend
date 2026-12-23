@@ -1,7 +1,6 @@
 """The catalogue of blocks a task's values and a leaderboard's columns are
-built from, the one list the editor offers and the forge runs
-(SIMPLER-CORE.md 10.1 and 14), with the leaves and facts a tree may read.
-It holds nothing of any task, so it needs no session.
+built from, the one list the editor offers and the forge runs. It holds
+nothing of any task, so it needs no session.
 """
 
 from fastapi import APIRouter

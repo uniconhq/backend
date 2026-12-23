@@ -1,6 +1,5 @@
 """The signed-in user: who they are and their roles, where they are signed
-in, and the two ways to leave. Each route calls one forge action and returns
-its refusal unchanged.
+in, and the two ways to leave.
 """
 
 import uuid

@@ -1,15 +1,16 @@
 """A grading's run, read once it ended, leaves the result its contestant
-then reads, with its runs and the values its scoring shows, each run with
-only the fields its entry in `show` names, the organisers read whole, the
-task's form then saying it has a graded submission. A source that does not
-compile ends every run `compile_error` with nothing run, `compiled` 0, and
-the organisers read its compile log. A run that failed on the platform's
-side is delayed to its contestant and a system error to the organisers.
+then reads, each run with only the fields its entry in `show` names. A run that
+failed on the platform's side is delayed to its contestant and a system error
+to the organisers.
 """
 
+import hashlib
+import hmac
+import json
 from typing import Any
 
 import httpx
+from forge.api.events import EVENTS_PATH
 from forge.testing import FakeForge
 
 from tests.integration.conftest import (
@@ -23,6 +24,7 @@ from tests.integration.conftest import (
     run_pipelines,
     sign_in_as,
     upload,
+    written_by,
 )
 
 SOURCE = b"print(sum(map(int, input().split())))\n"
@@ -72,6 +74,7 @@ async def _submitted(client: httpx.AsyncClient, forge: FakeForge, source: bytes 
         headers=ORIGIN,
     )
     assert submitted.status_code == 201, submitted.text
+    await MACHINES[client].setup.settle()
     grading: str = submitted.json()["grading"]["id"]
     return grading
 
@@ -113,7 +116,7 @@ async def test_a_run_reported_leaves_the_result_the_contestant_reads(
 async def test_a_run_shows_only_the_fields_its_entry_names(
     client: httpx.AsyncClient, entered: FakeForge
 ) -> None:
-    # #566: an entry names its fields, so the starter's shows each run's
+    # An entry names its fields, so the starter's shows each run's
     # verdict and score and none of the other numbers its workflow gives,
     # and `compiled` only once `outputs` lists it.
     grading = await _submitted(client, entered)
@@ -224,3 +227,37 @@ async def _faulted(client: httpx.AsyncClient) -> None:
     not JSON, a fault of the platform's side."""
     [run] = MACHINES[client].waiting(("grading",))
     await end_run(client, run, {"solution": {"outputs.json": b"not json"}})
+
+
+async def test_a_result_shows_once_forgejo_says_its_pipeline_ended(
+    client: httpx.AsyncClient, entered: FakeForge
+) -> None:
+    await _submitted(client, entered)
+    machines = MACHINES[client]
+    [run] = machines.waiting(("grading",))
+    await end_run(client, run, await written_by(machines, run, "accepted"), swept=False)
+    before = await client.get(f"{TASK}/submissions/1")
+    body = json.dumps(
+        {
+            "action": "success",
+            "run": {
+                "id": int(run),
+                "repository": {"name": "spring.sum.task", "owner": {"login": "acme"}},
+            },
+        }
+    ).encode()
+    secret = machines.setup.settings.event_secret.get_secret_value().encode()
+
+    answered = await client.post(
+        EVENTS_PATH,
+        content=body,
+        headers={
+            "X-Forgejo-Signature": hmac.new(secret, body, hashlib.sha256).hexdigest(),
+            "X-Forgejo-Event": "workflow_run_success",
+        },
+    )
+    after = await client.get(f"{TASK}/submissions/1")
+
+    assert answered.status_code == 204
+    assert before.json()["grading"]["status"] == "grading"
+    assert after.json()["grading"]["status"] == "graded"

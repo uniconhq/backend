@@ -1,9 +1,5 @@
-"""Making a workflow needs a session and answers 201 with its owner and name:
-under the caller's own username, or under an org where they hold the
-manager role or above. An observer of the org, a person with no role there,
-an org that is not there and another person's name are refused alike as
-`forbidden`; a name that breaks the rules is `invalid_name`, and a name the
-owner has already is `conflict`.
+"""Making a workflow, under the caller's own username or under an org where
+they hold the manager role or above, then editing, versioning and sharing it.
 """
 
 from typing import Any
@@ -424,7 +420,6 @@ async def test_the_primitives_are_listed_with_their_ports(
     by_ref = {item["ref"]: item for item in listed.json()}
     assert sorted(by_ref) == ["unicon/exec"]
     assert "version" not in by_ref["unicon/exec"]
-    # Each form has its ports and limits.
     run = by_ref["unicon/exec"]
     assert (run["name"], run["title"]) == ("exec", "Run programs")
     assert "inputs" not in run and "outputs" not in run
@@ -437,14 +432,13 @@ async def test_the_primitives_are_listed_with_their_ports(
     assert build["inputs"]["program"] == {
         "type": "folder",
         "options": None,
-        "optional": True,
+        "optional": False,
         "runs": True,
         "many": True,
         "reserved": False,
         "description": (
             "The program's code, one file or folder or several, put in one folder, "
-            "where two may not hold the same name; with none, only its language's "
-            "packages are made ready."
+            "where two may not hold the same name."
         ),
         "outcomes": None,
         "better": None,
@@ -461,8 +455,6 @@ async def test_the_primitives_are_listed_with_their_ports(
     assert build["outputs"]["outcome"]["reserved"] is True
     assert run["forms"]["one"]["outputs"]["log"]["reserved"] is False
     assert build["limits"]["memory_mb"] == 64
-    # An outcome lists its words with their colours, in the declaration's
-    # order.
     assert build["outputs"]["outcome"]["outcomes"] == {
         "finished": "green",
         "compile_error": "purple",
@@ -473,7 +465,7 @@ async def test_the_primitives_are_listed_with_their_ports(
     assert one["outputs"]["log"]["type"] == "text"
     assert one["limits_from"]["time_ms"] == [
         {"input": "cpu_time_limit", "sum": None, "max": None, "scale": "2000", "add": "3000"},
-        {"input": "wall_time_limit", "sum": None, "max": None, "scale": "1000", "add": "3000"},
+        {"input": "wall_time_limit", "sum": None, "max": None, "scale": "1000", "add": "2000"},
     ]
     # exec's own room; the compile box comes from the language.
     assert one["limits"]["memory_mb"] == 64
@@ -632,7 +624,6 @@ async def test_a_box_answers_a_workflow_version_and_one_not_there(
 
     assert face.status_code == 200, face.text
     assert face.json() == {
-        "run": True,
         "inputs": [
             {
                 "name": "code",
@@ -716,7 +707,6 @@ async def test_a_box_answers_a_workflow_version_and_one_not_there(
         "memory_kb": False,
         "log": True,
     }
-    # A formula reads a number as a number, and an outcome or a text as text.
     assert {each["name"]: each["kind"] for each in classic.json()["outputs"]} == {
         "verdict": "text",
         "score": "number",
@@ -725,7 +715,6 @@ async def test_a_box_answers_a_workflow_version_and_one_not_there(
         "memory_kb": "number",
         "log": "text",
     }
-    # An outcome lists its words with their colours.
     outcomes = {each["name"]: each["outcomes"] for each in classic.json()["outputs"]}
     assert (outcomes["verdict"], outcomes["score"]) == (
         {"accepted": "green", "wrong_answer": "red"},

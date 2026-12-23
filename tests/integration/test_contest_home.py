@@ -1,9 +1,5 @@
-"""What a signed-in person reads of a contest, over HTTP: the list of contests
-they see with their entrant's status, a contest's home with their
-registration panel and its released tasks, each
-with when it closes for them, and a released task's page with
-its statement, its submission caps and the form of its inputs. A contest
-they may not see and a task that is not visible answer as not found.
+"""What a signed-in person reads of a contest over HTTP: the list of
+contests, a contest's home and a released task's page.
 """
 
 from dataclasses import dataclass

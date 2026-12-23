@@ -1,14 +1,6 @@
-"""What the leaderboard routes answer with. A leaderboard comes back as
-the caller reads it: its key and title, who it is for, its listed columns'
-headers, the columns it was sorted by for them and those dropped, when the
-hold holds other rows from, and its rows in order, each with its place,
-its listed cells and how many of its submissions the hold keeps back,
-every number an exact decimal string. On the caller's own row and for
-staff, a cell says whether it is hidden and names the submissions it
-counted and those it left out as still waiting, each by task and number,
-and the row says how many of its submissions still grade; on any other
-row a cell with no number says no more, whether it is hidden, waiting or
-missing.
+"""What the leaderboard routes answer with. On any row but the caller's own,
+for anyone but staff, a cell with no number says no more, whether it is
+hidden, waiting or missing.
 """
 
 import uuid
@@ -38,11 +30,10 @@ class SelfReported(BaseModel):
 
 
 class Header(BaseModel):
-    """One displayed column, the same for every row: its `name`, the
-    `decimals` it is shown to, null when the leaderboard gives none, the least and
-    most it can give, both null unless both are known, and each
-    self-reported value it reads, which a page marks on the column's
-    header.
+    """One displayed column, the same for every row: `decimals` is null when
+    the leaderboard gives none, the least and most it can give both null
+    unless both are known, and each self-reported value it reads a page
+    marks on the column's header.
     """
 
     name: str
@@ -62,13 +53,10 @@ class Counted(BaseModel):
 class LeaderboardCell(BaseModel):
     """One listed column of a row: its `number`, null when missing, hidden,
     waiting or text; its `text`, null when it is a number, missing or an
-    outcome's word; its `outcome`, an outcome's word with its colour, drawn
-    as the runs table draws it;
-    whether it is `hidden` from the caller, having read
-    something they are not shown, told only on the caller's own row and to
-    staff and false elsewhere; the submissions it counted; and those it
-    left out as still waiting, both null unless the row is the caller's
-    own or they are staff."""
+    outcome's word; whether it is `hidden` from the caller, told only on the
+    caller's own row and to staff and false elsewhere; and `counted` and
+    `waiting`, both null unless the row is the caller's own or they are
+    staff."""
 
     column: str
     number: Exact | None
@@ -80,8 +68,8 @@ class LeaderboardCell(BaseModel):
 
 
 class LeaderboardRowOwner(BaseModel):
-    """Whose a row is: an entrant by its id, and the name it is shown under,
-    its own or its member's username, empty when the forge gives none.
+    """Whose a row is: an entrant, and the name it is shown under, its own or
+    its member's username, empty when the forge gives none.
     """
 
     entrant: uuid.UUID
@@ -91,12 +79,10 @@ class LeaderboardRowOwner(BaseModel):
 class LeaderboardRow(BaseModel):
     """A row on the leaderboard: its place, shared by rows equal on every sort
     key, null on a leaderboard with no `sort`, when a sort key was dropped for
-    the caller, and on a leaderboard showing them only their own row; whose it
-    is; its listed cells in order; `held`, how many of its submissions
-    the hold keeps from the caller; and `grading`, how many of its
-    submissions to the tasks the leaderboard reads still grade, a value the
-    caller is shown still to come, null unless the row is the caller's
-    own or they are staff.
+    the caller, and on a leaderboard showing them only their own row;
+    `held`, how many of its submissions the hold keeps from the caller; and
+    `grading`, how many of its submissions still grade, null unless the row
+    is the caller's own or they are staff.
     """
 
     place: int | None
@@ -116,12 +102,11 @@ class SortKey(BaseModel):
 
 
 class Leaderboard(BaseModel):
-    """One leaderboard as the caller reads it: the headers of the columns listed
-    to them, the keys its rows were sorted by and the sort keys `dropped`,
+    """One leaderboard as the caller reads it: the sort keys `dropped`,
     hidden on a row served or not listed, its rows cut to its audience, and
-    `held_from`, when the hold holds other rows from, null when it holds
-    nothing for the caller. `staff` says the caller reads it as staff, who
-    alone are told a header's bounds."""
+    `held_from`, null when the hold holds nothing for the caller. `staff`
+    says the caller reads it as staff, who alone are told a header's
+    bounds."""
 
     key: str
     title: str
@@ -153,7 +138,6 @@ def counted_of(found: tuple[leaderboards.Counted, ...]) -> list[dict[str, Any]]:
 
 
 def leaderboard_of(leaderboard: leaderboards.LeaderboardView) -> dict[str, Any]:
-    """A leaderboard as the forge works it out, as the API writes it."""
     return {
         "key": leaderboard.key,
         "title": leaderboard.title,

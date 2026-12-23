@@ -1,8 +1,5 @@
-"""What the announcement and clarification routes take: an announcement's
-title and text, an answer made public, a question with the task it may name,
-and a comment. What they answer with are the forge's own `Announcement`,
-`Clarification` and `PublicAnswer`, every field of which may go out to the
-caller the route admits.
+"""What the announcement and clarification routes take. They answer with the
+forge's own `Announcement`, `Clarification` and `PublicAnswer`.
 """
 
 from pydantic import BaseModel
@@ -16,9 +13,8 @@ class AnnouncementRequest(BaseModel):
 
 
 class PublicAnswerRequest(AnnouncementRequest):
-    """An answer made public: the announcement's title and text, and
-    whether to mark the question answered, as a reply's "Mark it answered"
-    does; it is unless `mark` is false.
+    """An answer made public, and whether to mark the question answered, as a
+    reply's "Mark it answered" does.
     """
 
     mark: bool = True
@@ -26,9 +22,11 @@ class PublicAnswerRequest(AnnouncementRequest):
 
 class QuestionRequest(BaseModel):
     """A question's title and text, and the name of the task it is about,
-    when it is about one released to the asker.
+    when it is about one released to the asker. `idempotency_key` is made
+    once for each question, as a submit's is, so one sent again is asked once.
     """
 
+    idempotency_key: str
     title: str
     body: str
     task: str | None = None
@@ -36,7 +34,15 @@ class QuestionRequest(BaseModel):
 
 class CommentRequest(BaseModel):
     """One message under a question: a contestant's follow-up or an
-    organiser's reply.
+    organiser's reply. `idempotency_key` is made once for each message, as a
+    submit's is, so one sent again is posted once.
     """
 
+    idempotency_key: str
     body: str
+
+
+class ReplyRequest(CommentRequest):
+    """An organiser's reply, and whether it marks the question answered."""
+
+    mark: bool = False

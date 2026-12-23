@@ -1,7 +1,6 @@
 """Creating an org makes it before the request answers, with the caller its
-admin, a failure answers with the forge's refusal and leaves the name free,
-anyone holding a role in the org, at it or at anything in it, reads what
-it says about itself and only its admin changes it, and a description is at most 255 characters.
+admin; anyone holding a role in the org reads what it says about itself and
+only its admin changes it.
 """
 
 import httpx

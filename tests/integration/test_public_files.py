@@ -1,14 +1,6 @@
 """A task's public files over HTTP, the files under its `public/`, such as
-a statement's images, served with its statement. Each is answered as its
-bytes, typed by its ending, never sniffed, kept by the reader's browser
-alone and asked again each time by its tag, so a picture replaced shows at
-once, and an SVG under a policy that runs no script. A visitor reads them
-where the statement is public, a signed-in person where they read the
-task's page, and an organiser of the task before it is released, from its
-publication on, before any submission and whatever its `show` lists;
-anyone else, a path outside `public/` and a file that is not there are all
-not found, and a file larger than a page is served is refused with its
-limit.
+a statement's images, served with its statement: asked again each time by its
+tag, so a picture replaced shows at once, and an SVG under a policy that runs no script.
 """
 
 import base64
@@ -175,9 +167,8 @@ async def test_a_path_outside_public_or_not_there_is_not_found_and_says_nothing_
 async def test_a_file_under_public_is_served_with_the_statement_whatever_show_lists(
     client: httpx.AsyncClient, world: FakeForge
 ) -> None:
-    # #566: `public/` is served with the statement, so a task showing
-    # nothing at all serves its pictures before any submission. Was: a file
-    # under `public/` that `show` did not list was not found.
+    # `public/` is served with the statement, so a task showing
+    # nothing at all serves its pictures before any submission.
     await run_contest(client, visibility="everyone")
     await _publish_public(client, show="  show: {}\n")
     client.cookies.clear()

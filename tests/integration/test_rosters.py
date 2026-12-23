@@ -1,8 +1,6 @@
 """The routes of who is in an entrant: a member invites someone in, who joins
-by accepting the invite, both submit as the entrant, and one leaves; an
-organiser lists, renames, moves and takes out members, deletes an entrant
-and gives one more time. Forge's refusals come back with their codes, and a
-contestant cannot reach the organisers' routes.
+by accepting the invite; an organiser lists, renames, moves and takes out
+members, deletes an entrant and gives one more time.
 """
 
 import re

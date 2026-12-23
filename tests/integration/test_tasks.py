@@ -1,12 +1,6 @@
 """Making a task in a contest makes it with its starter files before the
-request answers, and the contest lists it. A new task's head is a draft with
-nothing wrong and no publication; a task in a contest that is not there is
-not found. An observer of the contest reads its tasks in its order, each with
-its letter, where it stands and its timeline from its entry, a failed save's
-errors included, and settings that do not read are told with their errors;
-and an observer of a task reads the form of the workflow it names, or why
-there is none, and whether the task has a graded submission; and a
-refused publication lists each check that refused it.
+request answers. An observer of the contest reads its tasks in its order, and
+an observer of a task reads the form of the workflow it names.
 """
 
 from datetime import UTC, datetime
@@ -49,8 +43,11 @@ async def test_a_new_task_is_an_unsaved_draft_with_nothing_wrong(
     body = state.json()
     assert (body["latest"], body["draft"], body["errors"]) == (None, True, [])
     assert (body["statement_written"], body["head_statement_written"]) == (False, False)
+    assert body["missing"] == [{"part": "statement", "text": "The statement is not written yet."}]
     assert body["head"]
     assert (await client.get(f"{TASK}/publications")).json() == []
+    [standing] = (await client.get(STANDINGS)).json()
+    assert (standing["state"]["missing"], standing["marks"]) == (body["missing"], None)
 
 
 async def test_a_tasks_state_says_what_the_caller_may_do_and_what_a_picture_may_be(
@@ -116,11 +113,11 @@ async def test_a_tasks_entry_sets_its_timeline_and_a_failed_save_shows_its_error
 ) -> None:
     await publish(client)
     settings = await read(client, f"{CONTEST}/files/contest.yaml")
-    entry = "  - id: sum\n    due: 2026-10-03T16:00:00Z\n"
+    entry = "- id: sum\n  due: 2026-10-03T16:00:00Z\n"
     written = await client.put(
         f"{CONTEST}/files/contest.yaml",
         json={
-            "content": settings["content"].replace("  - id: sum\n", entry),
+            "content": settings["content"].replace("- id: sum\n", entry),
             "token": settings["token"],
         },
         headers=ORIGIN,
@@ -244,11 +241,14 @@ async def test_a_task_naming_no_workflow_gets_a_form_saying_why(
     assert form.json()["problem"]
 
 
-async def test_a_contestant_reads_neither_the_standings_nor_the_form(
+async def test_a_contestant_is_told_no_standings_and_reads_no_form(
     client: httpx.AsyncClient, entered: FakeForge
 ) -> None:
-    for refused in (await client.get(STANDINGS), await client.get(FORM)):
-        assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
+    standings = await client.get(STANDINGS)
+    refused = await client.get(FORM)
+
+    assert (standings.status_code, standings.json()) == (200, [])
+    assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
 
 
 async def test_a_refused_publication_lists_each_check_that_refused_it(

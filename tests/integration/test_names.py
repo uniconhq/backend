@@ -1,9 +1,6 @@
-"""The API speaks names and files nothing under them. The other tests file
-every org, contest and task under its name; these make random keys, as a
-deployment does, so a name the API answers with is known to be a name and
-not a key read back out of an id. An address that names something missing
-is refused like one the caller may not reach, unless they hold the role
-above it.
+"""The API speaks names and files nothing under them. These tests make random
+keys, as a deployment does, so a name the API answers with is known to be a
+name and not a key read back out of an id.
 """
 
 from collections.abc import AsyncIterator
